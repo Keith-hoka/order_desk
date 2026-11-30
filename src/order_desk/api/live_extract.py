@@ -39,8 +39,8 @@ class LiveExtractor:
         state = run_email(self._app, subject, body)
         return build_review_item(state, self._calibrator, item_id)
 
-    def extract_raw(self, raw: str, item_id: str) -> ReviewItem:
-        """Standardize a raw RFC822 message (as fetched over IMAP), then extract."""
+    def extract_raw(self, raw: str | bytes, item_id: str) -> ReviewItem:
+        """Standardize a raw RFC822 message (as received), then extract."""
         from order_desk.ingest.run import process_raw
 
         state = process_raw(self._app, raw)

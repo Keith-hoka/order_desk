@@ -17,10 +17,11 @@ surfaced as a reviewable exception, not faked.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from email.message import Message
-from email.parser import Parser
+from email.parser import BytesParser, Parser
 from email.policy import default as default_policy
 
 REPLY_HISTORY_ASK = (
@@ -119,9 +120,17 @@ def clean_body(raw_body: str) -> str:
     return body
 
 
-def standardize_email(raw: str) -> StandardizedEmail:
-    """Parse a raw RFC 822 message string into a StandardizedEmail."""
-    msg = Parser(policy=default_policy).parsestr(raw)
+def parse_message(raw: str | bytes, headersonly: bool = False) -> Message:
+    """Bytes are parsed as bytes, so each part is decoded in its own charset
+    (a GBK body sent 8-bit is not UTF-8); text is parsed as it is."""
+    if isinstance(raw, bytes):
+        return BytesParser(policy=default_policy).parsebytes(raw, headersonly=headersonly)
+    return Parser(policy=default_policy).parsestr(raw, headersonly=headersonly)
+
+
+def standardize_email(raw: str | bytes) -> StandardizedEmail:
+    """Parse a raw RFC 822 message into a StandardizedEmail."""
+    msg = parse_message(raw)
     subject = str(msg.get("subject", "")).strip()
     sender = str(msg.get("from", "")).strip()
     date = str(msg.get("date", "")).strip()
@@ -149,3 +158,16 @@ def standardize_email(raw: str) -> StandardizedEmail:
         is_reply=is_reply,
         asks=asks,
     )
+
+
+MAX_MESSAGE_ID_CHARS = 255
+
+
+def message_key(raw: str | bytes) -> str:
+    """What makes two deliveries the same email: the Message-ID header, or a
+    hash of the whole message when it has none (or an absurdly long one)."""
+    message_id = str(parse_message(raw, headersonly=True).get("message-id", "")).strip()
+    if message_id and len(message_id) <= MAX_MESSAGE_ID_CHARS:
+        return message_id
+    data = raw if isinstance(raw, bytes) else raw.encode()
+    return "sha256:" + hashlib.sha256(data).hexdigest()

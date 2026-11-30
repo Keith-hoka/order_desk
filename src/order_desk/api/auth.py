@@ -21,6 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 ALGORITHM = "HS256"
 DEFAULT_TTL_SECONDS = 3600
+SERVICE_SCOPE = "auth:service"
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -85,4 +86,9 @@ def require_auth(
             detail="missing bearer token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return decode_token(secret, credentials.credentials)
+    principal = decode_token(secret, credentials.credentials)
+    # the web server's sign-in token checks passwords and registers accounts;
+    # it carries no org, which elsewhere would mean "every org"
+    if principal.has_scope(SERVICE_SCOPE) and not request.url.path.startswith("/auth/"):
+        raise HTTPException(status_code=403, detail="service token is for /auth only")
+    return principal

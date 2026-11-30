@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { listUsersInOrg } from "@/lib/users";
+import { listMembers } from "@/lib/api-server";
 import { MembersPanel } from "./members-panel";
 
 export default async function MembersPage() {
@@ -13,7 +13,7 @@ export default async function MembersPage() {
   // authorisation on the server -- hiding the nav link is not authorisation
   if (!user?.orgId || !user.email || user.role !== "admin") redirect("/");
 
-  const members = listUsersInOrg(user.orgId);
+  const members = await listMembers();
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 py-10">

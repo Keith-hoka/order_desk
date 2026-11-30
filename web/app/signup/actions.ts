@@ -1,7 +1,7 @@
 "use server";
 
 import { signIn } from "@/auth";
-import { createUser, getUser, newOrgId } from "@/lib/users";
+import { signupUser } from "@/lib/users";
 
 export interface SignupResult {
   error?: string;
@@ -13,7 +13,9 @@ export interface SignupResult {
  * A registering user founds their own organisation and becomes its admin, so
  * they start with an empty review queue -- they see their own org's exceptions,
  * never anyone else's. (The sample queue belongs to the demo org; sign in with a
- * demo account to explore it.)
+ * demo account to explore it.) The API creates the account and enforces the
+ * rules -- a taken email, a password it cannot accept -- and its message is
+ * what the form shows.
  *
  * Honest scope: no email verification, no password reset, no org naming. Those
  * are production flows this skeleton leaves out.
@@ -26,10 +28,9 @@ export async function signupAction(
   const password = String(formData.get("password") ?? "");
 
   if (!email || !password) return { error: "Email and password are required." };
-  if (password.length < 8) return { error: "Password must be at least 8 characters." };
-  if (getUser(email)) return { error: "That email already has an account." };
 
-  createUser(email, password, newOrgId(), "admin"); // own org, own admin
+  const result = await signupUser(email, password);
+  if ("error" in result) return { error: result.error };
 
   await signIn("credentials", { email, password, redirectTo: "/" });
   return {};

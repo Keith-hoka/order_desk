@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { auth, signOut } from "@/auth";
-import { fetchExceptions, getMailbox } from "@/lib/api-server";
+import { fetchExceptions, fetchJobs, getMailbox } from "@/lib/api-server";
 import { ReviewQueue } from "./review-queue";
-import type { MailboxSetting, ReviewItem } from "@/lib/types";
+import type { Job, MailboxSetting, ReviewItem } from "@/lib/types";
 
 async function SignOutButton() {
   async function doSignOut() {
@@ -29,9 +29,10 @@ export default async function Page() {
 
   let items: ReviewItem[] = [];
   let mailbox: MailboxSetting = { configured: false, host: null, address: null };
+  let jobs: Job[] = [];
   let error: string | null = null;
   try {
-    [items, mailbox] = await Promise.all([fetchExceptions(), getMailbox()]);
+    [items, mailbox, jobs] = await Promise.all([fetchExceptions(), getMailbox(), fetchJobs()]);
   } catch (e) {
     error = e instanceof Error ? e.message : "unknown error";
   }
@@ -71,6 +72,14 @@ export default async function Page() {
             </Link>
             {user?.role === "admin" && (
               <Link
+                href="/audit"
+                className="text-xs text-ink-faint underline underline-offset-2 hover:text-ink-soft"
+              >
+                Audit
+              </Link>
+            )}
+            {user?.role === "admin" && (
+              <Link
                 href="/members"
                 className="text-xs text-ink-faint underline underline-offset-2 hover:text-ink-soft"
               >
@@ -93,7 +102,7 @@ export default async function Page() {
           </div>
         </div>
       ) : (
-        <ReviewQueue items={items} mailbox={mailbox} />
+        <ReviewQueue items={items} mailbox={mailbox} jobs={jobs} />
       )}
     </main>
   );

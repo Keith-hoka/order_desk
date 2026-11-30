@@ -9,7 +9,7 @@
  */
 import "server-only";
 import { SignJWT } from "jose";
-import type { Role } from "./users";
+import type { Role } from "./types";
 
 /**
  * UI roles map to API scopes. The API calls a non-admin member "member"; the UI
@@ -41,5 +41,26 @@ export async function mintApiToken(user: {
     .setSubject(user.email)
     .setIssuedAt(now)
     .setExpirationTime(now + TOKEN_TTL_SECONDS)
+    .sign(key);
+}
+
+const SERVICE_TOKEN_TTL_SECONDS = 60;
+
+/**
+ * A token for the web server itself, not for any user: it carries only the
+ * auth:service scope, which lets the server ask the API to check a password or
+ * register an account before a session exists.
+ */
+export async function mintServiceToken(): Promise<string> {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is not set (server-side)");
+  const key = new TextEncoder().encode(secret);
+  const now = Math.floor(Date.now() / 1000);
+
+  return new SignJWT({ scopes: ["auth:service"] })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject("web")
+    .setIssuedAt(now)
+    .setExpirationTime(now + SERVICE_TOKEN_TTL_SECONDS)
     .sign(key);
 }

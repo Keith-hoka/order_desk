@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth, signIn } from "@/auth";
+import { auth, signIn, ssoEnabled, ssoName } from "@/auth";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reason?: string }>;
 }) {
   const session = await auth();
   if (session?.user) redirect("/");
-  const { error } = await searchParams;
+  const { error, reason } = await searchParams;
+
+  async function sso() {
+    "use server";
+    await signIn("oidc", { redirectTo: "/" });
+  }
 
   async function login(formData: FormData) {
     "use server";
@@ -22,7 +27,10 @@ export default async function LoginPage({
     } catch (e) {
       // next-auth throws a redirect on success; rethrow it
       if ((e as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw e;
-      redirect("/login?error=1");
+      // a wrong password is CredentialsSignin; anything else means the API
+      // could not be asked
+      const wrong = (e as { type?: string })?.type === "CredentialsSignin";
+      redirect(wrong ? "/login?error=1" : "/login?error=unavailable");
     }
   }
 
@@ -48,7 +56,13 @@ export default async function LoginPage({
             className="rounded border border-line px-3 py-2 text-sm text-ink outline-none focus:border-ship"
           />
           {error && (
-            <p className="text-sm text-brick">Invalid email or password.</p>
+            <p className="text-sm text-brick">
+              {error === "unavailable"
+                ? "Sign-in is unavailable right now — the review service could not be reached."
+                : error === "sso"
+                  ? `Single sign-on was refused: ${reason ?? "no account for this identity"}.`
+                  : "Invalid email or password."}
+            </p>
           )}
           <button
             type="submit"
@@ -57,6 +71,17 @@ export default async function LoginPage({
             Sign in
           </button>
         </form>
+
+        {ssoEnabled && (
+          <form action={sso} className="mt-3">
+            <button
+              type="submit"
+              className="w-full rounded border border-line px-3 py-2 text-sm text-ink hover:border-ink-faint"
+            >
+              Sign in with {ssoName}
+            </button>
+          </form>
+        )}
 
         <p className="mt-4 text-sm text-ink-soft">
           No account?{" "}

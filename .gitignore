@@ -19,6 +19,9 @@ data/org_settings.json
 data/erp_orders.jsonl
 data/erp_orders_smoke.json
 data/flywheel/
+data/*.db
+data/*.db-wal
+data/*.db-shm
 
 # node deps (web/ has its own too)
 node_modules/

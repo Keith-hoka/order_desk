@@ -92,14 +92,19 @@ one GPU run; the API reads it offline.
 ```bash
 uv sync
 cp .env.example .env                       # set JWT_SECRET (openssl rand -base64 32)
-uv run python scripts/reset_review_queue.py
 
-JWT_SECRET=$(grep '^JWT_SECRET=' .env | cut -d= -f2-) \
-REVIEW_QUEUE_PATH=data/review_queue.json \
+export JWT_SECRET=$(grep '^JWT_SECRET=' .env | cut -d= -f2-)
+export DATABASE_URL=sqlite:///data/order_desk.db    # or postgresql+psycopg://...
+uv run python scripts/reset_review_queue.py         # the 66 samples + demo accounts
 ERP_SINK_PATH=data/erp_orders.json \
-ORG_SETTINGS_PATH=data/org_settings.json \
-uv run uvicorn order_desk.api.app:create_app --factory --port 8000   # terminal 1
+uv run uvicorn order_desk.api.app:app --port 8000   # terminal 1
 ```
+
+`DATABASE_URL` puts the queue, org settings, accounts, jobs and the audit trail
+in one database (SQLite here, Postgres in production; the schema migrates on
+start). Without it the API still runs on the old file stores, but accounts,
+jobs and the audit trail then live in memory and are gone on restart. Coming
+from the file stores: `uv run python scripts/import_legacy_data.py` once.
 
 Without `ERP_SINK_PATH`, an approval is recorded but goes nowhere downstream —
 and the UI says so rather than claiming otherwise. Slack is per-org: an admin
@@ -118,11 +123,18 @@ Registering instead founds a new org with an empty queue — the sample queue
 belongs to the demo org. `reset_review_queue.py` restores it after a demo.
 
 Live extraction additionally needs `OPENAI_API_KEY` (routing) and the adapter
-served on a GPU (Modal + vLLM; `scripts/modal_vllm.py`). The mailbox comes from
-`/settings` — a Gmail-style **app password**, not the account password — or the
-`IMAP_*` environment as fallback; pulling fetches the most recent unseen
-messages and marks them seen. Items born from live extraction are deletable in
-the UI; the 66 committed seed emails are not.
+served on a GPU (Modal + vLLM; `scripts/modal_vllm.py`). Emails arrive two
+ways, both set on `/settings`: a mailbox the Extract button pulls (a Gmail-style
+**app password**, not the account password), or an inbound webhook URL the mail
+provider posts to. Either way the email is stored, queued and extracted by a
+worker — once, however often it is delivered — and the queue page shows the
+progress. Items born from live extraction are deletable in the UI; the 66
+committed seed emails are not.
+
+Also on `/settings`: the company email domain for single sign-on (one OIDC
+provider per deployment; `web/.env.local.example`). Admins see who did what on
+`/audit`. Logs are JSON with a request id; `SENTRY_DSN` turns on error
+tracking; `/ready` checks the database and the queue.
 
 ## What is honest about this
 
@@ -140,14 +152,19 @@ Every one of these is stated in the milestone docs too, not just here.
   a routing-layer limit the extraction adapter cannot fix. Documented, not hidden.
 - **Tenant isolation is application-layer**, keyed on `org_id`, not database RLS.
   Cross-tenant ids return *not found* rather than *forbidden*, so id enumeration
-  reveals nothing — but a production deployment would push this into the DB.
+  reveals nothing — Postgres row-level security is the natural next step.
 - **Billing is subscription-only, test mode.** No metered billing, webhooks or
   invoice reconciliation.
-- **UI accounts live in their own store**, separate from the API's tenancy model.
-  Sign-in is credentials-only; invites are simplified (an admin sets a password).
-- **Org settings are plaintext JSON at rest.** The mailbox app password and
-  webhook URL are held server-side and never echoed to a client, but a
-  production deployment would encrypt them or use a vault.
+- **Invites are simplified** (an admin sets a reviewer's password). SSO is one
+  identity provider per deployment; an org proves its email domain with a DNS
+  TXT record before anyone is let in by it.
+- **Org secrets are encrypted at rest** (Fernet) under a key from the
+  environment — not a vault, and there is no key rotation.
+- **Jobs are at-least-once**, made safe by idempotent handlers. A job that
+  fails six times over a quarter of an hour stays failed; there is no re-queue
+  button yet.
+- **Not run:** `docker compose up`, the CI workflow, a real identity provider,
+  a real Postmark delivery, a real Sentry project. → [Phase 12](docs/phase12_milestone.md)
 - **The adapter is served from one Modal endpoint.** Single point of failure.
 
 ## Layout
@@ -160,7 +177,7 @@ Every one of these is stated in the milestone docs too, not just here.
 | `docs/` | one milestone per phase |
 | `data/`, `results/` | frozen fixtures, committed eval reports |
 
-378 tests. One milestone per phase:
+Over 650 tests (more with a Postgres to run them on). One milestone per phase:
 [corpus notes](docs/corpus_notes.md) and [audit](docs/audit_report.md) (1) ·
 [baselines](docs/baselines/phase2_milestone.md) (2) ·
 [fine-tune](docs/baselines/phase3_milestone.md) (3) ·
@@ -168,4 +185,5 @@ Every one of these is stated in the milestone docs too, not just here.
 [pipeline](docs/phase5_milestone.md) (5) · [ingest](docs/phase6_milestone.md) (6) ·
 [review UI](docs/phase7_milestone.md) (7) · [fulfilment](docs/phase8_milestone.md) (8) ·
 [flywheel](docs/phase9_milestone.md) (9) · [CI gate](docs/phase10_milestone.md) (10) ·
-[multi-tenancy](docs/phase11_milestone.md) (11).
+[multi-tenancy](docs/phase11_milestone.md) (11),
+[one database, queued jobs, inbound webhook, logs, SSO](docs/phase12_milestone.md) (12).

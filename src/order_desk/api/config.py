@@ -28,6 +28,25 @@ class Settings:
     imap_password: str = ""
     imap_mailbox: str = "INBOX"
     org_settings_path: str = ""
+    # Phase 12: one database for every store. Set, it supersedes the *_path
+    # file stores above; unset, they are wired exactly as before.
+    database_url: str = ""
+    settings_encryption_key: str = ""
+    db_auto_migrate: bool = True
+    # Phase 12.2: the API runs queued jobs on a thread of its own unless a
+    # separate `python -m order_desk.worker` process does
+    worker_embedded: bool = True
+    # Phase 12.3: where the outside world reaches this API; shapes the inbound
+    # webhook URL an admin is shown. Unset, the request's own base URL is used.
+    public_api_url: str = ""
+    # Phase 12.4: unhandled errors go to Sentry when set
+    sentry_dsn: str = ""
+
+    @property
+    def encryption_key(self) -> str:
+        """Key material for org secrets at rest: a dedicated key, else the JWT
+        secret. Empty when neither is set."""
+        return self.settings_encryption_key or self.jwt_secret
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -52,4 +71,10 @@ class Settings:
             imap_password=os.environ.get("IMAP_PASSWORD", ""),
             imap_mailbox=os.environ.get("IMAP_MAILBOX", "INBOX"),
             org_settings_path=os.environ.get("ORG_SETTINGS_PATH", ""),
+            database_url=os.environ.get("DATABASE_URL", ""),
+            settings_encryption_key=os.environ.get("SETTINGS_ENCRYPTION_KEY", ""),
+            db_auto_migrate=os.environ.get("DB_AUTO_MIGRATE", "1") != "0",
+            worker_embedded=os.environ.get("WORKER_EMBEDDED", "1") != "0",
+            public_api_url=os.environ.get("PUBLIC_API_URL", ""),
+            sentry_dsn=os.environ.get("SENTRY_DSN", ""),
         )

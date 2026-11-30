@@ -7,6 +7,21 @@
       "runtimeArgs": ["run", "dev"],
       "cwd": "web",
       "port": 3000
+    },
+    {
+      "name": "web-sso",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "AUTH_OIDC_ISSUER=http://localhost:9400",
+        "AUTH_OIDC_ID=order-desk",
+        "AUTH_OIDC_SECRET=mock-secret",
+        "AUTH_OIDC_NAME=Mock IdP",
+        "npm",
+        "run",
+        "dev"
+      ],
+      "cwd": "web",
+      "port": 3000
     }
   ]
 }

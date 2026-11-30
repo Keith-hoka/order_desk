@@ -108,7 +108,10 @@ class _FakeImap:
 
     instances: list["_FakeImap"] = []
 
-    def __init__(self, host: str) -> None:
+    timeouts: list = []
+
+    def __init__(self, host: str, timeout=None) -> None:
+        _FakeImap.timeouts.append(timeout)
         self.host = host
         self.calls: list[tuple] = []
         _FakeImap.instances.append(self)
@@ -186,3 +189,17 @@ def test_process_source_over_directory(tmp_path: Path) -> None:
     states = process_source(_fake_app(), EmlDirectorySource(tmp_path))
     assert len(states) == 2
     assert all(s.extraction is not None for s in states)
+
+
+def test_imap_connection_has_a_timeout(monkeypatch) -> None:
+    """A server that accepts the connection and then says nothing must not
+    hold the worker forever."""
+    import imaplib
+
+    from order_desk.ingest.source import IMAP_TIMEOUT_SECONDS, ImapSource
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeImap)
+    _FakeImap.timeouts.clear()
+    list(ImapSource("imap.x.test", "u", "p").fetch())
+
+    assert _FakeImap.timeouts == [IMAP_TIMEOUT_SECONDS]

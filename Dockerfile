@@ -29,4 +29,6 @@ RUN useradd --create-home --uid 10001 appuser
 USER appuser
 
 EXPOSE 8000
-CMD ["uvicorn", "order_desk.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# the app writes its own JSON request log; uvicorn's would print the inbound
+# webhook token, which is part of that URL
+CMD ["uvicorn", "order_desk.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

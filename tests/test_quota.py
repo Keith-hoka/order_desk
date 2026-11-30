@@ -1,13 +1,18 @@
 import pytest
+from db_backends import fresh_engine, sql_urls
 
 from order_desk.api.orgs import InMemoryOrgStore, SqliteOrgStore
 from order_desk.api.tenancy import Org, Plan
+from order_desk.db.orgs import SqlOrgStore
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+# a param with a URL scheme is the SQL store on that database
+@pytest.fixture(params=["memory", "sqlite", *sql_urls()])
 def org_store(request, tmp_path):
     if request.param == "memory":
         return InMemoryOrgStore()
+    if "://" in request.param:
+        return SqlOrgStore(fresh_engine(request.param))
     return SqliteOrgStore(tmp_path / "orgs.db")
 
 

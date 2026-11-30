@@ -2,14 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  clearInboundToken,
   deleteException,
   extractEmail,
   extractInbox,
+  fetchJobs,
+  rotateInboundToken,
+  setSsoDomain,
+  verifySsoDomain,
   setMailbox,
   setSlackWebhook,
   submitReview,
 } from "@/lib/api-server";
-import type { MailboxSetting, ReviewItem, ReviewStatus, WebhookSetting } from "@/lib/types";
+import type {
+  Job,
+  MailboxSetting,
+  ReviewItem,
+  ReviewStatus,
+  WebhookSetting,
+} from "@/lib/types";
 
 /** Store the org's mailbox (admin only); the queue's Extract pulls from it. */
 export async function saveMailboxAction(
@@ -22,6 +33,51 @@ export async function saveMailboxAction(
     revalidatePath("/");
     revalidatePath("/settings");
     return { setting };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Create or replace the org's inbound webhook URL (admin only). The URL is
+ *  returned to this one caller and never stored in a readable form. */
+export async function rotateInboundTokenAction(): Promise<{ url: string } | { error: string }> {
+  try {
+    const { url } = await rotateInboundToken();
+    revalidatePath("/settings");
+    return { url };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Claim (or, with "", release) the org's single-sign-on email domain. */
+export async function saveSsoDomainAction(domain: string): Promise<{ ok: true } | { error: string }> {
+  try {
+    await setSsoDomain(domain);
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Check the claim's DNS record; the claim takes effect when it is found. */
+export async function verifySsoDomainAction(): Promise<{ ok: true } | { error: string }> {
+  try {
+    await verifySsoDomain();
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Turn the org's inbound webhook off (admin only). */
+export async function clearInboundTokenAction(): Promise<{ ok: true } | { error: string }> {
+  try {
+    await clearInboundToken();
+    revalidatePath("/settings");
+    return { ok: true };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -41,26 +97,29 @@ export async function saveSlackWebhookAction(
 }
 
 /**
- * Run a pasted email through the live pipeline (OpenAI routing + the adapter
- * on Modal) and append the result to this org's review queue. Returns either
- * the new item or the failure message -- a thrown error would take down the
- * page with an overlay, and a slow cold start failing is an expected outcome,
- * not a crash.
- */
-/**
- * Pull the configured mailbox's recent unseen emails through the live
- * pipeline into this org's review queue. The address is a confirmation of
- * which mailbox -- credentials live server-side in the API's environment.
+ * Queue a pull of the org's mailbox. Returns at once with the queued jobs:
+ * the API's worker fetches the unseen emails and runs each through the live
+ * pipeline, and the queue page shows them as they land.
  */
 export async function extractInboxAction(
   address: string,
   host: string,
   password: string
-): Promise<{ items: ReviewItem[] } | { error: string }> {
+): Promise<{ jobs: Job[] } | { error: string }> {
   try {
-    const items = await extractInbox(address, host, password);
+    const jobs = await extractInbox(address, host, password);
     revalidatePath("/");
-    return { items };
+    return { jobs };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** The org's jobs for the progress poll. A failure is a value, not a throw:
+ *  a poll that cannot reach the API must leave the page as it is. */
+export async function listJobsAction(): Promise<{ jobs: Job[] } | { error: string }> {
+  try {
+    return { jobs: await fetchJobs() };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -79,14 +138,15 @@ export async function deleteExceptionAction(
   }
 }
 
+/** Queue one pasted email for the live pipeline. */
 export async function extractEmailAction(
   subject: string,
   body: string
-): Promise<{ item: ReviewItem } | { error: string }> {
+): Promise<{ job: Job } | { error: string }> {
   try {
-    const item = await extractEmail(subject, body);
+    const job = await extractEmail(subject, body);
     revalidatePath("/");
-    return { item };
+    return { job };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -107,8 +167,14 @@ export async function submitReviewAction(
   id: string,
   action: ReviewStatus,
   edits: Record<string, string> = {}
-): Promise<ReviewItem> {
-  const item = await submitReview(id, action, edits);
-  revalidatePath("/");
-  return item;
+): Promise<{ item: ReviewItem } | { error: string }> {
+  // a rejected submission (e.g. the backend's 422 required-field check) is an
+  // outcome to show, not an exception to crash the page with
+  try {
+    const item = await submitReview(id, action, edits);
+    revalidatePath("/");
+    return { item };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 }

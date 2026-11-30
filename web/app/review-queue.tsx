@@ -1,12 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { deleteExceptionAction, extractInboxAction, submitReviewAction } from "./actions";
+import {
+  deleteExceptionAction,
+  extractInboxAction,
+  listJobsAction,
+  submitReviewAction,
+} from "./actions";
 import type {
   Extraction,
   FieldFlag,
   Fulfillment,
+  Job,
   LineItem,
   MailboxSetting,
   ReviewItem,
@@ -32,7 +38,7 @@ const EMPTY_EXTRACTION: Extraction = {
 };
 
 // the 66 committed human-test emails (EXC-0000..EXC-0065) are the demo's
-// substrate and cannot be deleted; live-extracted items (6-hex ids) can
+// substrate and cannot be deleted; live-extracted items (hex ids) can
 const isSeedItem = (id: string) => /^EXC-\d{4}$/.test(id);
 
 const BLANK_LINE: LineItem = {
@@ -44,11 +50,13 @@ const BLANK_LINE: LineItem = {
 };
 
 /** Rows to render: the extraction's lines plus any lines the edits created
- *  past the end (the backend appends those on apply). */
+ *  past the end (the backend appends those on apply). Only FIELD edits
+ *  (line_items.N.something) create a row -- a stray deletion marker beyond
+ *  the real lines is a no-op and must not conjure phantom rows. */
 function lineRowCount(ex: Extraction, edits: Record<string, string>): number {
   let n = ex.line_items.length;
   for (const path of Object.keys(edits)) {
-    const m = path.match(/^line_items\.(\d+)/);
+    const m = path.match(/^line_items\.(\d+)\./);
     if (m) n = Math.max(n, parseInt(m[1], 10) + 1);
   }
   return n;
@@ -83,9 +91,11 @@ const KIND_STYLE: Record<ReasonKind, { dot: string; bg: string; text: string }> 
 export function ReviewQueue({
   items,
   mailbox,
+  jobs,
 }: {
   items: ReviewItem[];
   mailbox?: MailboxSetting;
+  jobs: Job[];
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     items.length > 0 ? items[0].id : null
@@ -103,8 +113,12 @@ export function ReviewQueue({
   function handleReview(action: ReviewStatus, edits: Record<string, string> = {}) {
     if (!selected) return;
     startTransition(async () => {
-      const reviewed = await submitReviewAction(selected.id, action, edits);
-      setOutcome({ id: reviewed.id, action, fulfillment: reviewed.fulfillment });
+      const result = await submitReviewAction(selected.id, action, edits);
+      if ("error" in result) {
+        window.alert(result.error);
+        return;
+      }
+      setOutcome({ id: result.item.id, action, fulfillment: result.item.fulfillment });
       router.refresh();
     });
   }
@@ -122,10 +136,15 @@ export function ReviewQueue({
     });
   }
 
+  // the panel stays even on an empty queue: it is how a new org gets its
+  // first items
   if (items.length === 0) {
     return (
-      <div className="grid place-items-center py-20 text-ink-faint">
-        <p>No exceptions in your organisation&apos;s queue.</p>
+      <div>
+        <ExtractPanel mailbox={mailbox} jobs={jobs} />
+        <div className="grid place-items-center py-20 text-ink-faint">
+          <p>No exceptions in your organisation&apos;s queue.</p>
+        </div>
       </div>
     );
   }
@@ -133,7 +152,7 @@ export function ReviewQueue({
   return (
     <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-8">
       <div className="col-span-2">
-        <ExtractPanel mailbox={mailbox} onExtracted={(id) => setSelectedId(id)} />
+        <ExtractPanel mailbox={mailbox} jobs={jobs} />
       </div>
       <QueueList
         items={items}
@@ -158,68 +177,117 @@ export function ReviewQueue({
   );
 }
 
-/** Enter the mailbox address; the backend pulls its recent unseen emails
- *  through the live pipeline and lands them in the queue. Credentials live
- *  server-side (IMAP_HOST / IMAP_USERNAME / IMAP_PASSWORD). */
-function ExtractPanel({
-  mailbox,
-  onExtracted,
-}: {
-  mailbox?: MailboxSetting;
-  onExtracted: (id: string) => void;
-}) {
+const JOBS_SHOWN = 5;
+const POLL_MS = 2000;
+
+const isActive = (job: Job) => job.status === "queued" || job.status === "running";
+
+/** Changes whenever any job makes progress. */
+const progressOf = (jobs: Job[]) => jobs.map((j) => `${j.id}:${j.status}:${j.attempts}`).join();
+
+/** What a job did, or is doing, in a reviewer's words. */
+function jobLine(job: Job): { text: string; tone: string } {
+  const what = job.kind === "pull_mailbox" ? "mailbox check" : "extraction";
+  if (job.status === "failed") {
+    return { text: `${what} failed: ${job.error}`, tone: "text-brick" };
+  }
+  if (job.status === "running") return { text: `${what} running`, tone: "text-ink-soft" };
+  if (job.status === "queued") {
+    return job.attempts > 0
+      ? {
+          text: `${what} retrying (attempt ${job.attempts + 1} of ${job.max_attempts}): ${job.error}`,
+          tone: "text-amber",
+        }
+      : { text: `${what} queued`, tone: "text-ink-soft" };
+  }
+  if (job.kind === "pull_mailbox") {
+    const r = job.result as { queued?: number; duplicates?: number } | null;
+    return {
+      text: `mailbox checked: ${r?.queued ?? 0} new, ${r?.duplicates ?? 0} already received`,
+      tone: "text-sage",
+    };
+  }
+  return { text: `extracted ${String(job.result?.item_id ?? "")}`, tone: "text-sage" };
+}
+
+/** One click queues a pull of the org's mailbox and returns at once; the
+ *  API's worker does the fetching and extracting. While any job is queued or
+ *  running the jobs are polled every couple of seconds and the route is
+ *  refreshed when one has moved, so progress and each new item appear as they
+ *  land -- a refresh keeps client state, so a reviewer's unsaved edits
+ *  survive it. */
+function ExtractPanel({ mailbox, jobs }: { mailbox?: MailboxSetting; jobs: Job[] }) {
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const active = jobs.filter(isActive).length;
+
+  const shown = progressOf(jobs);
+
+  useEffect(() => {
+    if (active === 0) return;
+    // ask for the jobs alone, and re-render the route only when that worked
+    // and something moved: a poll that fails must not replace the page (and
+    // with it a reviewer's unsaved edits) with an error
+    const timer = setInterval(async () => {
+      const result = await listJobsAction();
+      if ("jobs" in result && progressOf(result.jobs) !== shown) router.refresh();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [active, shown, router]);
 
   function run() {
     setError(null);
-    setNotice(null);
     startTransition(async () => {
       const result = await extractInboxAction("", "", "");
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setNotice(
-        result.items.length === 0
-          ? "No unseen emails in the mailbox."
-          : `${result.items.length} email${result.items.length === 1 ? "" : "s"} extracted into the queue.`
-      );
-      if (result.items.length > 0) onExtracted(result.items[0].id);
-      router.refresh();
+      if ("error" in result) setError(result.error);
     });
   }
 
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3">
-      <button
-        onClick={run}
-        disabled={pending || !mailbox?.configured}
-        className="rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink transition enabled:hover:border-ink-faint disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {pending ? "Extracting…" : "Extract from mailbox"}
-      </button>
-      <span className="text-xs text-ink-faint">
-        {pending ? (
-          "may take a while — one pipeline run per email, and the adapter cold-starts"
-        ) : mailbox?.configured ? (
-          <>
-            pulls recent unseen emails from <span className="font-mono">{mailbox.address}</span>{" "}
-            through the live pipeline
-          </>
-        ) : (
-          <>
-            no mailbox configured —{" "}
-            <a href="/settings" className="underline underline-offset-2 hover:text-ink-soft">
-              set one in Settings
-            </a>
-          </>
-        )}
-      </span>
-      {error && <span className="text-xs text-brick">{error}</span>}
-      {notice && <span className="text-xs text-sage">{notice}</span>}
+    <div className="mb-6 rounded-lg border border-line bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          onClick={run}
+          disabled={pending || !mailbox?.configured}
+          className="rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink transition enabled:hover:border-ink-faint disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Extract from mailbox
+        </button>
+        <span className="text-xs text-ink-faint">
+          {active > 0 ? (
+            `${active} job${active === 1 ? "" : "s"} in progress — one pipeline run per email, and the adapter cold-starts`
+          ) : mailbox?.configured ? (
+            <>
+              pulls recent unseen emails from <span className="font-mono">{mailbox.address}</span>{" "}
+              through the live pipeline
+            </>
+          ) : (
+            <>
+              no mailbox configured —{" "}
+              <a href="/settings" className="underline underline-offset-2 hover:text-ink-soft">
+                set one in Settings
+              </a>
+            </>
+          )}
+        </span>
+        {error && <span className="text-xs text-brick">{error}</span>}
+      </div>
+      {jobs.length > 0 && (
+        <ul className="mt-3 flex flex-col gap-1 border-t border-line-soft pt-3">
+          {jobs.slice(0, JOBS_SHOWN).map((job) => {
+            const line = jobLine(job);
+            return (
+              <li key={job.id} className="flex items-baseline gap-3 text-xs">
+                <span className="font-mono text-ink-faint">
+                  {new Date(job.created_at).toISOString().slice(11, 19)} UTC
+                </span>
+                <span className={line.tone}>{line.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -307,14 +375,18 @@ function missingRequiredFields(item: ReviewItem): string[] {
   if (!eff("buyer_name_text", ex.buyer_name_text)) missing.push("Buyer");
   if (!eff("requested_date_text", ex.requested_date_text)) missing.push("Requested date");
   const rows = lineRowCount(ex, item.edits);
+  let liveLines = 0;
   for (let i = 0; i < rows; i++) {
     if (item.edits[`line_items.${i}`] === LINE_DELETED) continue;
+    liveLines += 1;
     const li = ex.line_items[i] ?? BLANK_LINE;
     if (!eff(`line_items.${i}.product_text`, li.product_text))
       missing.push(`line ${i + 1} product`);
     if (!eff(`line_items.${i}.quantity`, li.quantity !== null ? String(li.quantity) : null))
       missing.push(`line ${i + 1} quantity`);
   }
+  // an order with no lines is not an order (mirrors the backend's rule)
+  if (liveLines === 0) missing.push("at least one line item");
   return missing;
 }
 
@@ -369,9 +441,23 @@ function Detail({
 
   function startEditing() {
     // seed with saved corrections: the backend replaces edits wholesale on each
-    // submit, so starting from {} would silently drop prior corrections
-    setDraft({ ...item.edits });
-    setEditLineCount(lineRowCount(item.extraction ?? EMPTY_EXTRACTION, item.edits));
+    // submit, so starting from {} would silently drop prior corrections. Drop
+    // phantom deletions (markers for lines the extraction never had -- an
+    // earlier UI staged those for added-then-removed rows); they are no-ops.
+    const realLines = (item.extraction ?? EMPTY_EXTRACTION).line_items.length;
+    const seeded: Record<string, string> = {};
+    for (const [path, value] of Object.entries(item.edits)) {
+      const m = path.match(/^line_items\.(\d+)$/);
+      if (m && value === LINE_DELETED && parseInt(m[1], 10) >= realLines) continue;
+      seeded[path] = value;
+    }
+    setDraft(seeded);
+    // at least one line row: an extraction with zero lines would otherwise
+    // hide the whole section -- Add line included -- leaving the order
+    // unapprovable with no way to fix it
+    setEditLineCount(
+      Math.max(1, lineRowCount(item.extraction ?? EMPTY_EXTRACTION, seeded))
+    );
     setEditing(true);
   }
 
@@ -382,6 +468,29 @@ function Detail({
       else delete copy[`line_items.${i}`];
       return copy;
     });
+  }
+
+  /** A UI-added row never existed in the extraction: removing it collapses the
+   *  row outright (dropping its staged edits, shifting later added rows down)
+   *  rather than staging a LINE_DELETED marker meant for real lines. */
+  function removeAddedLine(i: number) {
+    setDraft((prev) => {
+      const next: Record<string, string> = {};
+      for (const [path, value] of Object.entries(prev)) {
+        const m = path.match(/^line_items\.(\d+)(\..+)?$/);
+        if (m) {
+          const idx = parseInt(m[1], 10);
+          if (idx === i) continue;
+          if (idx > i) {
+            next[`line_items.${idx - 1}${m[2] ?? ""}`] = value;
+            continue;
+          }
+        }
+        next[path] = value;
+      }
+      return next;
+    });
+    setEditLineCount((c) => Math.max(1, c - 1));
   }
 
   function save() {
@@ -470,6 +579,14 @@ function Detail({
               {Array.from(
                 { length: editing ? editLineCount : lineRowCount(ex, item.edits) },
                 (_, i) => {
+                // a deletion marker for a line the extraction never had is a
+                // leftover no-op from an added-then-removed row; show nothing
+                if (
+                  i >= ex.line_items.length &&
+                  item.edits[`line_items.${i}`] === LINE_DELETED
+                ) {
+                  return null;
+                }
                 const li = ex.line_items[i] ?? BLANK_LINE;
                 const pf = flagMap.get(`line_items.${i}.product_text`);
                 const productEdit = item.edits[`line_items.${i}.product_text`];
@@ -500,6 +617,8 @@ function Detail({
                         <>
                           <input
                             defaultValue={product}
+                            placeholder="Line item name, e.g. clear packing tape"
+                            title="Line item name"
                             onChange={(e) =>
                               stage(
                                 `line_items.${i}.product_text`,
@@ -511,6 +630,8 @@ function Detail({
                           />
                           <input
                             defaultValue={qtyShown ?? ""}
+                            placeholder="Qty"
+                            title="Quantity"
                             inputMode="numeric"
                             onChange={(e) =>
                               stage(
@@ -521,7 +642,14 @@ function Detail({
                             }
                             className="w-20 rounded border border-line px-2 py-1 text-right font-mono text-xs text-ink outline-none focus:border-ship"
                           />
-                          <LineButton label="Remove" onClick={() => stageLineDelete(i, true)} />
+                          <LineButton
+                            label="Remove"
+                            onClick={() =>
+                              i < ex.line_items.length
+                                ? stageLineDelete(i, true)
+                                : removeAddedLine(i)
+                            }
+                          />
                         </>
                       )
                     ) : deletedSaved ? (
@@ -640,6 +768,7 @@ function Outcome({ fulfillment }: { fulfillment?: Fulfillment | null }) {
             (amends <span className="font-mono">{fulfillment.amends}</span>)
           </>
         )}
+        {fulfillment.by && <> · approved by {fulfillment.by}</>}
         {fulfillment.notify_error && (
           <span className="text-brick">
             {" — "}

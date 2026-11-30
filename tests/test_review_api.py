@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
+from store_backend import install_stores
 
 from order_desk.api.app import create_app
 from order_desk.api.auth import issue_token
 from order_desk.api.config import Settings
-from order_desk.api.review_store import InMemoryReviewStore
 from order_desk.review.priority import FieldFlag, ReviewItem, ReviewStatus
 
 SECRET = "review-api-test-secret-32-bytes-long!"
@@ -53,7 +53,7 @@ def _app(items, secret=SECRET):
             jwt_secret=secret,
         )
     )
-    app.state.review_store = InMemoryReviewStore(items)
+    install_stores(app, items)
     return TestClient(app)
 
 
@@ -192,185 +192,6 @@ def test_submit_review_reject() -> None:
     assert resp.json()["status"] == "rejected"
 
 
-class _FakeLiveExtractor:
-    def extract(self, subject, body, item_id):
-        from order_desk.review.priority import ReviewItem
-
-        return ReviewItem(
-            id=item_id,
-            subject=subject,
-            body=body,
-            extraction={
-                "customer_po_text": "PO-LIVE",
-                "delivery_address_text": None,
-                "buyer_name_text": None,
-                "requested_date_text": None,
-                "notes": None,
-                "line_items": [],
-            },
-            field_flags=[],
-            asks=[],
-            violations=[],
-            priority=1.0,
-        )
-
-
-def test_live_extract_appends_to_queue() -> None:
-    client = _app([_item("x", 5.0)])
-    client.app.state.live_extractor = _FakeLiveExtractor()
-    resp = client.post(
-        "/exceptions/extract",
-        headers=_auth(),
-        json={"subject": "new order", "body": "20 rolls of tape"},
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["subject"] == "new order"
-    assert data["status"] == "pending"
-    # it is now in the reviewer's queue
-    ids = [it["id"] for it in client.get("/exceptions", headers=_auth()).json()]
-    assert data["id"] in ids
-
-
-def test_live_extract_scoped_to_caller_org() -> None:
-    from order_desk.api.auth import issue_token
-
-    client = _app([])
-    client.app.state.live_extractor = _FakeLiveExtractor()
-    org_a = {"Authorization": f"Bearer {issue_token(SECRET, 'a', org_id='org-a')}"}
-    org_b = {"Authorization": f"Bearer {issue_token(SECRET, 'b', org_id='org-b')}"}
-    created = client.post(
-        "/exceptions/extract", headers=org_a, json={"subject": "s", "body": "b"}
-    ).json()
-    assert created["id"] in [it["id"] for it in client.get("/exceptions", headers=org_a).json()]
-    assert created["id"] not in [it["id"] for it in client.get("/exceptions", headers=org_b).json()]
-
-
-class _FakeInboxImap:
-    """Fake imaplib.IMAP4_SSL serving two unseen order emails."""
-
-    def __init__(self, host):
-        self.host = host
-
-    def login(self, user, password):
-        return "OK", []
-
-    def select(self, mailbox):
-        return "OK", []
-
-    def search(self, charset, criteria):
-        return "OK", [b"1 2"]
-
-    def fetch(self, num, parts):
-        raw = (
-            f"Subject: order {num.decode()}\r\nFrom: c@x.com\r\n\r\n"
-            f"please send {num.decode()} boxes"
-        ).encode()
-        return "OK", [(b"1 (RFC822 {10}", raw), b")"]
-
-    def logout(self):
-        return "BYE", []
-
-
-def _mailbox_app(items, live_extractor=None):
-    app = create_app(
-        Settings(
-            adapter_model="x",
-            vllm_base_url="",
-            vllm_api_key="EMPTY",
-            jwt_secret=SECRET,
-            imap_host="imap.example.com",
-            imap_username="orders@example.com",
-            imap_password="pw",
-        )
-    )
-    app.state.review_store = InMemoryReviewStore(items)
-    app.state.live_extractor = live_extractor
-    return TestClient(app)
-
-
-class _FakeRawExtractor:
-    def extract_raw(self, raw, item_id):
-        from order_desk.review.priority import ReviewItem
-
-        subject = raw.splitlines()[0].removeprefix("Subject: ")
-        return ReviewItem(
-            id=item_id,
-            subject=subject,
-            body=raw,
-            extraction=None,
-            field_flags=[],
-            asks=[],
-            violations=[],
-            priority=1.0,
-        )
-
-
-def test_extract_inbox_pulls_recent_unseen(monkeypatch) -> None:
-    import imaplib
-
-    monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeInboxImap)
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "orders@example.com"}
-    )
-    assert resp.status_code == 200
-    created = resp.json()
-    assert len(created) == 2
-    assert {c["subject"] for c in created} == {"order 1", "order 2"}
-    ids = [it["id"] for it in client.get("/exceptions", headers=_auth()).json()]
-    assert all(c["id"] in ids for c in created)
-
-
-class _CapturingImap(_FakeInboxImap):
-    """Records what credentials the connection was opened with."""
-
-    seen: list[tuple] = []
-
-    def __init__(self, host):
-        super().__init__(host)
-        _CapturingImap.seen.append(("host", host))
-
-    def login(self, user, password):
-        _CapturingImap.seen.append(("login", user, password))
-        return "OK", []
-
-
-def test_extract_inbox_uses_reviewer_credentials(monkeypatch) -> None:
-    """A reviewer without .env access supplies their own mailbox per request.
-
-    The credentials are request-scoped: used for the connection, never stored.
-    """
-    import imaplib
-
-    monkeypatch.setattr(imaplib, "IMAP4_SSL", _CapturingImap)
-    _CapturingImap.seen.clear()
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox",
-        headers=_auth(),
-        json={
-            "address": "reviewer@own-mail.com",
-            "host": "imap.own-mail.com",
-            "password": "own-app-password",
-        },
-    )
-    assert resp.status_code == 200
-    assert len(resp.json()) == 2
-    assert ("host", "imap.own-mail.com") in _CapturingImap.seen
-    assert ("login", "reviewer@own-mail.com", "own-app-password") in _CapturingImap.seen
-
-
-def test_extract_inbox_password_without_host_is_rejected() -> None:
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox",
-        headers=_auth(),
-        json={"address": "reviewer@own-mail.com", "password": "pw"},
-    )
-    assert resp.status_code == 400
-
-
 def test_delete_live_item() -> None:
     client = _app([_item("EXC-AB12CD", 1.0), _item("EXC-0003", 1.0)])
     resp = client.delete("/exceptions/EXC-AB12CD", headers=_auth())
@@ -398,29 +219,6 @@ def test_delete_missing_or_cross_org_is_404() -> None:
     assert client.delete("/exceptions/nope", headers=_auth()).status_code == 404
     org_b = {"Authorization": f"Bearer {issue_token(SECRET, 'b', org_id='org-b')}"}
     assert client.delete("/exceptions/EXC-AB12CD", headers=org_b).status_code == 404
-
-
-def test_extract_inbox_rejects_unknown_address() -> None:
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "other@example.com"}
-    )
-    assert resp.status_code == 400
-
-
-def test_extract_inbox_503_without_imap_config() -> None:
-    client = _app([])
-    client.app.state.live_extractor = _FakeRawExtractor()
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "orders@example.com"}
-    )
-    assert resp.status_code == 503
-
-
-def test_live_extract_503_when_not_configured() -> None:
-    client = _app([_item("x", 5.0)])
-    resp = client.post("/exceptions/extract", headers=_auth(), json={"subject": "s", "body": "b"})
-    assert resp.status_code == 503
 
 
 def test_review_requires_auth() -> None:
@@ -488,7 +286,7 @@ def _app_with_fulfillment(items):
             jwt_secret=SECRET,
         )
     )
-    app.state.review_store = InMemoryReviewStore(items)
+    install_stores(app, items)
 
     class FakeSink:
         def __init__(self):

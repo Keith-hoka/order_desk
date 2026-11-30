@@ -1,11 +1,10 @@
 /**
  * Edge-safe Auth.js config (Phase 11, block B).
  *
- * Middleware runs on the Edge runtime, which cannot load native Node modules
- * (better-sqlite3 pulls in `fs`). So the pieces middleware needs -- session
- * shape, callbacks, the sign-in page -- live here, free of database imports.
- * The credentials provider, which must hit the user store, is added in auth.ts,
- * which only runs in the Node runtime.
+ * Middleware runs on every request and only needs to read the session: its
+ * shape, the callbacks and the sign-in page live here. The credentials
+ * provider, which asks the API to check a password, is added in auth.ts and
+ * runs only when someone actually signs in.
  */
 import type { NextAuthConfig } from "next-auth";
 

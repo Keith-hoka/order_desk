@@ -1,5 +1,21 @@
 export type ReviewStatus = "pending" | "approved" | "edited" | "rejected";
 
+export type Role = "admin" | "reviewer";
+
+export interface User {
+  email: string;
+  orgId: string;
+  role: Role;
+}
+
+export interface AuditEvent {
+  at: string;
+  actor: string;
+  action: string;
+  target: string | null;
+  detail: Record<string, unknown>;
+}
+
 export interface FieldFlag {
   path: string;
   raw_confidence: number;
@@ -33,6 +49,7 @@ export interface Fulfillment {
   amends?: string | null;
   for_edits?: Record<string, string> | null;
   notify_error?: string | null;
+  by?: string | null;
 }
 
 export interface WebhookSetting {
@@ -44,6 +61,41 @@ export interface MailboxSetting {
   configured: boolean;
   host: string | null;
   address: string | null;
+  source?: "org" | "server" | null;
+}
+
+/** An org's claim to an email domain for single sign-on. It takes effect
+ *  only once verified: the TXT record was found in the domain's DNS. */
+export interface SsoDomainStatus {
+  domain: string;
+  verified: boolean;
+  txt_name: string | null;
+  txt_value: string | null;
+}
+
+export interface InboundTokenStatus {
+  configured: boolean;
+}
+
+/** Returned once, when the token is created; only its hash is kept. */
+export interface InboundTokenCreated {
+  token: string;
+  url: string;
+}
+
+export type JobStatus = "queued" | "running" | "succeeded" | "failed";
+
+/** A queued piece of work: one email's extraction, or one mailbox pull. */
+export interface Job {
+  id: string;
+  kind: "extract_email" | "pull_mailbox";
+  status: JobStatus;
+  attempts: number;
+  max_attempts: number;
+  error: string | null;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  finished_at: string | null;
 }
 
 export interface ReviewItem {

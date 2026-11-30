@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
 
 from order_desk.review.priority import ReviewStatus
@@ -32,6 +34,34 @@ class FulfillmentOut(BaseModel):
     # the edits snapshot this outcome fulfilled; lets a client tell whether the
     # current corrections have been sent or still await an approve
     for_edits: dict[str, str] | None = None
+    # who approved it: the receipt itself says who sent the order
+    by: str | None = None
+
+
+class AuditEventOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at: datetime
+    actor: str
+    action: str
+    target: str | None
+    detail: dict
+
+
+class JobOut(BaseModel):
+    """A queued piece of work as its org sees it; the payload stays private."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    kind: str
+    status: str  # queued | running | succeeded | failed
+    attempts: int
+    max_attempts: int
+    error: str | None
+    result: dict | None
+    created_at: datetime
+    finished_at: datetime | None
 
 
 class ReviewItemOut(BaseModel):
@@ -77,6 +107,38 @@ class WebhookSettingOut(BaseModel):
     masked: str | None  # enough to recognise, never the full secret
 
 
+class SsoDomain(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    domain: str  # empty releases the claim
+
+
+class SsoDomainStatus(BaseModel):
+    """An org's claim to an email domain, and how to prove it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    domain: str
+    verified: bool
+    # the DNS TXT record that proves the domain is the org's; shown to admins
+    # while the claim is unverified
+    txt_name: str | None = None
+    txt_value: str | None = None
+
+
+class InboundTokenStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    configured: bool  # the token itself is never shown again
+
+
+class InboundTokenCreated(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str
+    url: str  # what goes into the mail provider's inbound webhook setting
+
+
 class MailboxSettingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -91,6 +153,10 @@ class MailboxSettingOut(BaseModel):
     configured: bool
     host: str | None
     address: str | None  # the password is never echoed back
+    # "org": set in /settings; "server": the IMAP_* environment fallback.
+    # the UI hides the credential form only for an org-level setting -- hiding
+    # it over the server fallback would leave no way to configure the org's own
+    source: str | None = None
 
 
 class InboxExtractRequest(BaseModel):
