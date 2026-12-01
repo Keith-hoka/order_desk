@@ -449,9 +449,9 @@ def test_the_guard_does_not_remember_addresses_forever() -> None:
     now = [0.0]
     guard = LoginGuard(clock=lambda: now[0])
     for n in range(MAX_TRACKED):
-        guard.failed(f"stranger-{n}@x.test")
+        guard.enter(f"stranger-{n}@x.test")
     now[0] += 16 * 60
-    guard.failed("one-more@x.test")
+    guard.enter("one-more@x.test")
 
     assert len(guard._failures) == 1
 
@@ -463,3 +463,25 @@ def test_an_absurdly_long_address_is_refused_without_being_remembered() -> None:
 
     assert resp.status_code == 401
     assert client.app.state.login_guard._failures == {}
+
+
+def test_guesses_made_at_the_same_moment_are_all_counted() -> None:
+    """Each attempt is counted before its password is checked, so a burst
+    sent together cannot all slip past the limit."""
+    from order_desk.api.login_guard import MAX_FAILURES, LoginGuard
+
+    guard = LoginGuard(clock=lambda: 0.0)
+
+    let_in = [guard.enter("ann@a.test") == 0 for _ in range(40)]
+
+    assert sum(let_in) == MAX_FAILURES
+
+
+def test_a_full_guard_tracks_no_new_address_rather_than_grow() -> None:
+    from order_desk.api.login_guard import MAX_TRACKED, LoginGuard
+
+    guard = LoginGuard(clock=lambda: 0.0)
+    for n in range(MAX_TRACKED + 50):
+        guard.enter(f"stranger-{n}@x.test")
+
+    assert len(guard._failures) == MAX_TRACKED

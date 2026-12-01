@@ -51,8 +51,9 @@ def retry_job(
     job = queue.get_job(org_id, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="no such job")
-    if job.status != FAILED:
-        raise HTTPException(status_code=409, detail="only a failed job can be tried again")
+    if job.status != FAILED or job.kind != "extract_email":
+        # sending an order or syncing a master is run again from its own, admin-only place
+        raise HTTPException(status_code=409, detail="only a failed read can be tried again")
     again = queue.requeue(org_id, job_id)
     if again is None:  # someone else put it back first
         raise HTTPException(status_code=409, detail="only a failed job can be tried again")

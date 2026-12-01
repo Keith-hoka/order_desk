@@ -37,23 +37,26 @@ class LoginGuard:
             self._failures.pop(email, None)
         return kept
 
-    def wait_seconds(self, email: str) -> int:
-        """How long this address must wait; 0 when it may try."""
+    def enter(self, email: str) -> int:
+        """Count an attempt and say how long this address must wait; 0 when
+        it may try. Counted before the password is checked, under one lock:
+        attempts sent together are each counted, not all let through."""
         with self._lock:
             recent = self._recent(email)
-            if len(recent) < MAX_FAILURES:
-                return 0
-            return int(recent[0] + WINDOW_SECONDS - self.clock()) + 1
-
-    def failed(self, email: str) -> bool:
-        """Count a wrong password; True when this one closed the door."""
-        with self._lock:
-            if len(self._failures) >= MAX_TRACKED:
+            if len(recent) >= MAX_FAILURES:
+                return int(recent[0] + WINDOW_SECONDS - self.clock()) + 1
+            if not recent and len(self._failures) >= MAX_TRACKED:
                 for address in list(self._failures):
                     self._recent(address)  # drops the ones whose window is over
-            recent = [*self._recent(email), self.clock()]
-            self._failures[email] = recent
-            return len(recent) == MAX_FAILURES
+                if len(self._failures) >= MAX_TRACKED:
+                    return 0  # full of live entries: let it try, remember nothing new
+            self._failures[email] = [*recent, self.clock()]
+            return 0
+
+    def closed(self, email: str) -> bool:
+        """Did the attempt just counted use up the address's last try?"""
+        with self._lock:
+            return len(self._failures.get(email, [])) == MAX_FAILURES
 
     def succeeded(self, email: str) -> None:
         with self._lock:

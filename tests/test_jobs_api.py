@@ -296,3 +296,14 @@ def test_only_a_failed_job_of_ones_own_org_is_retried() -> None:
     assert client.post(f"/jobs/{job_id}/retry", headers=auth(org_id="org-b")).status_code == 404
     assert client.post("/jobs/nope/retry", headers=auth()).status_code == 404
     assert client.post(f"/jobs/{job_id}/retry").status_code == 401
+
+
+def test_only_a_failed_read_is_retried_here() -> None:
+    """Other kinds of job have their own, admin-only ways to be run again."""
+    client = _app(FakeExtractor())
+    queue = client.app.state.jobs
+    job = queue.enqueue("org-a", "sync_master", {"actor": "admin@a.test"})
+    queue.claim()
+    queue.fail(job.id, "boom", final=True)
+
+    assert client.post(f"/jobs/{job.id}/retry", headers=auth()).status_code == 409

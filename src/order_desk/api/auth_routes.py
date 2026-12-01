@@ -82,7 +82,7 @@ def login(
     state, email = request.app.state, normalize_email(creds.email)
     if len(email) > MAX_ADDRESS_CHARS:  # no account has it: not worth remembering
         raise HTTPException(status_code=401, detail="invalid credentials")
-    wait = state.login_guard.wait_seconds(email)
+    wait = state.login_guard.enter(email)
     if wait:
         minutes = -(-wait // 60)
         raise HTTPException(
@@ -93,7 +93,7 @@ def login(
     user = authenticate(state.users, creds.email, creds.password)
     if user is None:
         known = state.users.get(email)
-        if state.login_guard.failed(email) and known is not None:
+        if known is not None and state.login_guard.closed(email):
             state.audit.record(known.org_id, email, "auth.locked")
         # one message for a wrong password and an unknown email
         raise HTTPException(status_code=401, detail="invalid credentials")
