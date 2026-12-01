@@ -492,3 +492,38 @@ def test_a_full_guard_makes_room_by_dropping_the_address_with_the_fewest_misses(
     assert len(guard._failures) == MAX_TRACKED
     assert "newcomer@x.test" in guard._failures
     assert guard.enter("victim@x.test") > 0  # still locked: junk did not push it out
+
+
+# --- one source guessing at many addresses ---
+
+
+def test_one_source_guessing_across_addresses_is_stopped_too() -> None:
+    """Per-address counting alone lets one machine try a few passwords on
+    every account. The web server says where each attempt came from."""
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+
+    def attempt(email: str, source: str, password: str = "wrong-password"):
+        body = {"email": email, "password": password, "client": source}
+        return client.post("/auth/login", headers=service, json=body)
+
+    for n in range(20):
+        assert attempt(f"user-{n}@a.test", "203.0.113.9").status_code == 401
+
+    assert attempt("ann@a.test", "203.0.113.9", "password-1").status_code == 429
+    assert attempt("ann@a.test", "198.51.100.7", "password-1").status_code == 200
+
+
+def test_signing_in_does_not_wipe_a_sources_count() -> None:
+    """Otherwise one real account would let its owner guess at all the others."""
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+
+    def attempt(email: str, password: str):
+        body = {"email": email, "password": password, "client": "203.0.113.9"}
+        return client.post("/auth/login", headers=service, json=body).status_code
+
+    for n in range(20):
+        attempt(f"user-{n}@a.test", "wrong-password")
+        if n < 19:  # a right password from the same office is never the one refused
+            assert attempt("ann@a.test", "password-1") == 200
+
+    assert attempt("someone-else@a.test", "wrong-password") == 429

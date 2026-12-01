@@ -43,8 +43,18 @@ export class TooManyAttempts extends CredentialsSignin {
   code = "locked";
 }
 
-export async function verifyUser(email: string, password: string): Promise<User | null> {
-  const res = await servicePost("/auth/login", { email, password });
+/** The address the proxy saw the visitor come from: the last hop it added to
+ *  X-Forwarded-For. Whatever the visitor put in that header comes before it. */
+export function clientAddress(forwardedFor: string | null): string {
+  return forwardedFor?.split(",").pop()?.trim() ?? "";
+}
+
+export async function verifyUser(
+  email: string,
+  password: string,
+  client = ""
+): Promise<User | null> {
+  const res = await servicePost("/auth/login", { email, password, client });
   if (res.ok) return toUser(await res.json());
   const detail = await res.json().then((d) => d.detail).catch(() => null);
   // only the API's own "wrong email or password" is a wrong password; a

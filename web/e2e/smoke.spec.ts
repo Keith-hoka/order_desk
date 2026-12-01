@@ -66,3 +66,19 @@ test("without a session every page leads to sign-in", async ({ page }) => {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("one source guessing at many addresses is stopped as well", async ({ page }) => {
+  // the proxy in front of the app sets this header; here the test stands in for it
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.9" });
+  for (let n = 0; n < 20; n++) {
+    await signIn(page, `guess-${Date.now()}-${n}@order-desk.test`, "not-the-password");
+    await expect(page).toHaveURL(/error=1/);
+  }
+  await signIn(page, "demo-reviewer@order-desk.test");
+  await expect(page).toHaveURL(/error=locked/);
+
+  // someone else, somewhere else, is not affected
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.7" });
+  await signIn(page, "demo-reviewer@order-desk.test");
+  await expect(page).toHaveURL("/");
+});

@@ -13,7 +13,7 @@ import NextAuth from "next-auth";
 import type { Provider } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
-import { ssoUser, verifyUser } from "@/lib/users";
+import { clientAddress, ssoUser, verifyUser } from "@/lib/users";
 
 const { AUTH_OIDC_ISSUER, AUTH_OIDC_ID, AUTH_OIDC_SECRET } = process.env;
 
@@ -26,11 +26,13 @@ const providers: Provider[] = [
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
     },
-    authorize: async (credentials) => {
+    authorize: async (credentials, request) => {
       const email = credentials?.email as string | undefined;
       const password = credentials?.password as string | undefined;
       if (!email || !password) return null;
-      const user = await verifyUser(email, password);
+      // the API counts wrong passwords per source as well as per address
+      const client = clientAddress(request.headers.get("x-forwarded-for"));
+      const user = await verifyUser(email, password, client);
       if (!user) return null;
       return { id: user.email, email: user.email, orgId: user.orgId, role: user.role };
     },

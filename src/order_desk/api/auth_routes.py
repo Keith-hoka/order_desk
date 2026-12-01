@@ -37,6 +37,8 @@ class Credentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: str
+    # where the web server saw the attempt come from; empty when it cannot say
+    client: str = ""
     password: str
 
 
@@ -82,7 +84,12 @@ def login(
     state, email = request.app.state, normalize_email(creds.email)
     if len(email) > MAX_ADDRESS_CHARS:  # no account has it: not worth remembering
         raise HTTPException(status_code=401, detail="invalid credentials")
-    wait = state.login_guard.enter(email)
+    source = creds.client.strip()[:64]
+    # both are counted before the password is looked at, whatever the other says
+    waits = [state.login_guard.enter(email)]
+    if source:
+        waits.append(state.source_guard.enter(source))
+    wait = max(waits)
     if wait:
         minutes = -(-wait // 60)
         raise HTTPException(
@@ -98,6 +105,8 @@ def login(
         # one message for a wrong password and an unknown email
         raise HTTPException(status_code=401, detail="invalid credentials")
     state.login_guard.succeeded(email)
+    if source:
+        state.source_guard.forgive(source)
     request.app.state.audit.record(user.org_id, user.email, "auth.login")
     return _out(user)
 
