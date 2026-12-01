@@ -34,7 +34,7 @@ test("an admin signs in, opens an order with attachments, and every page renders
   await first.click();
   await expect(page.locator("h2").first()).toBeVisible();
 
-  for (const path of ["/settings", "/export", "/audit", "/members"]) {
+  for (const path of ["/settings", "/export", "/audit", "/members", "/quality"]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
   }

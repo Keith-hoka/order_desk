@@ -93,7 +93,9 @@ def _caller(scope, headers: dict[bytes, bytes]) -> dict[str, str]:
     if not secret or scheme.lower() != "bearer":
         return {}
     try:
-        principal = decode_token(secret, token)
+        principal = decode_token(
+            secret, token, getattr(scope["app"].state, "jwt_secret_previous", "")
+        )
     except HTTPException:
         return {}
     caller = {"actor": principal.sub}

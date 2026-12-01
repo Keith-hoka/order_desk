@@ -83,6 +83,14 @@ export default async function Page() {
             )}
             {user?.role === "admin" && (
               <Link
+                href="/quality"
+                className="text-xs text-ink-faint underline underline-offset-2 hover:text-ink-soft"
+              >
+                {t("nav.quality")}
+              </Link>
+            )}
+            {user?.role === "admin" && (
+              <Link
                 href="/audit"
                 className="text-xs text-ink-faint underline underline-offset-2 hover:text-ink-soft"
               >

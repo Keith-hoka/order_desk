@@ -19,6 +19,7 @@ from collections.abc import Callable
 MAX_FAILURES = 5
 WINDOW_SECONDS = 15 * 60
 MAX_TRACKED = 10_000  # addresses remembered before the expired ones are swept out
+FULL_WAIT_SECONDS = 60  # what a new address is told when the guard is full
 MAX_ADDRESS_CHARS = 320  # the longest an email address can be
 
 
@@ -49,7 +50,10 @@ class LoginGuard:
                 for address in list(self._failures):
                     self._recent(address)  # drops the ones whose window is over
                 if len(self._failures) >= MAX_TRACKED:
-                    return 0  # full of live entries: let it try, remember nothing new
+                    # full of live entries: an attempt that cannot be counted is
+                    # not made. Waving it through would let junk addresses
+                    # switch the guard off for the one being guessed at
+                    return FULL_WAIT_SECONDS
             self._failures[email] = [*recent, self.clock()]
             return 0
 

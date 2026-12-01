@@ -237,6 +237,17 @@ export interface ExportState {
   erp: string | null;
 }
 
+/** One week of approved orders: how much of them a person had to supply. */
+export interface QualityWeek {
+  week: string;
+  orders: number;
+  untouched: number;
+  lines: number;
+  lines_picked: number;
+  fields_corrected: number;
+  unread: number;
+}
+
 /** The org's connection to its own order system. The key is never returned. */
 export interface ErpConnection {
   configured: boolean;

@@ -113,6 +113,18 @@ that service is not started again.
   carries a `request_id` you can search for.
 - `docker compose -f compose.prod.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read())"`
 
+## Housekeeping
+
+- **Retention**: `RETAIN_MESSAGES_DAYS` in `deploy/.env` removes a decided
+  order's email and attachments after that many days.
+- **A customer leaves, or asks what is held**: inside the `api` container,
+  `python scripts/org_data.py export --org <id> out.json`, then `delete`.
+  (The scripts folder is not in the image yet: run it from a checkout with
+  `DATABASE_URL` pointing at the database.)
+- **Changing `JWT_SECRET`**: put the old value in `JWT_SECRET_PREVIOUS`, set
+  the new `JWT_SECRET` for `api`, `worker` and `web`, restart, and remove the
+  previous one an hour later.
+
 ## Not covered here
 
 Single sign-on (see `web/.env.local.example`), more than one worker, moving

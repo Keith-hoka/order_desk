@@ -153,5 +153,16 @@
   "export.download": "Download CSV",
   "export.exporting": "Exporting…",
   "export.unverified": "No profile here has been imported into a live system yet. Check the first file against your system's import template before relying on it.",
-  "lang.label": "Language"
+  "lang.label": "Language",
+  "nav.quality": "Quality",
+  "quality.title": "Quality",
+  "quality.subtitle": "How much of each approved order a person had to supply, week by week",
+  "quality.none": "No order has been approved yet.",
+  "quality.week": "Week of",
+  "quality.orders": "Orders approved",
+  "quality.untouched": "Approved as they came",
+  "quality.lines_filled": "Lines the system matched",
+  "quality.fields_corrected": "Fields corrected",
+  "quality.unread": "Messages not read",
+  "quality.note": "Counted from the audit trail: an order counts once, in the week it was first approved. A line counts as matched by the system when nobody had to pick its product."
 }

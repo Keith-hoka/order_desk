@@ -153,5 +153,16 @@
   "export.download": "下载 CSV",
   "export.exporting": "导出中…",
   "export.unverified": "这里的格式尚未在真实系统中导入验证。首次使用前请对照您系统的导入模板检查文件。",
-  "lang.label": "语言"
+  "lang.label": "语言",
+  "nav.quality": "质量",
+  "quality.title": "质量",
+  "quality.subtitle": "每周已批准的订单中，有多少需要人工补充",
+  "quality.none": "尚未批准任何订单。",
+  "quality.week": "周（周一）",
+  "quality.orders": "已批准订单",
+  "quality.untouched": "原样批准",
+  "quality.lines_filled": "系统自行匹配的行",
+  "quality.fields_corrected": "更正的字段",
+  "quality.unread": "未读取的邮件",
+  "quality.note": "依操作记录统计：每张订单只计一次，计入首次批准的那一周。没有人需要为其选择产品的订单行，视为系统自行匹配。"
 }

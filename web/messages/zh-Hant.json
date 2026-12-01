@@ -153,5 +153,16 @@
   "export.download": "下載 CSV",
   "export.exporting": "匯出中…",
   "export.unverified": "這裡的格式尚未在真實系統中匯入驗證。首次使用前請對照您系統的匯入範本檢查檔案。",
-  "lang.label": "語言"
+  "lang.label": "語言",
+  "nav.quality": "品質",
+  "quality.title": "品質",
+  "quality.subtitle": "每週已核准的訂單中，有多少需要人工補充",
+  "quality.none": "尚未核准任何訂單。",
+  "quality.week": "週（週一）",
+  "quality.orders": "已核准訂單",
+  "quality.untouched": "原樣核准",
+  "quality.lines_filled": "系統自行對上的行",
+  "quality.fields_corrected": "更正的欄位",
+  "quality.unread": "未讀取的郵件",
+  "quality.note": "依操作紀錄統計：每張訂單只計一次，計入首次核准的那一週。沒有人需要為其選擇產品的訂單行，視為系統自行對上。"
 }

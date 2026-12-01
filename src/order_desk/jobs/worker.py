@@ -9,6 +9,7 @@ left running by a worker that died is put back after VISIBILITY_TIMEOUT.
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -30,10 +31,18 @@ class Worker:
     """`state` is whatever holds the queue as `.jobs` -- the app's state in
     the API -- read on every call, so swapping the queue is honoured."""
 
-    def __init__(self, state, handlers: dict[str, Handler], poll_interval: float = 1.0) -> None:
+    def __init__(
+        self,
+        state,
+        handlers: dict[str, Handler],
+        poll_interval: float = 1.0,
+        hourly: Callable[[], object] | None = None,
+    ) -> None:
         self._state = state
         self._handlers = handlers
         self._poll_interval = poll_interval
+        # housekeeping that is nobody's job in particular, e.g. the retention sweep
+        self.hourly = hourly
 
     def run_once(self) -> bool:
         """Run one ready job; False when there was none."""
@@ -55,8 +64,12 @@ class Worker:
         return True
 
     def run_forever(self, stop: threading.Event) -> None:
+        due = time.monotonic()
         while not stop.is_set():
             try:
+                if self.hourly is not None and time.monotonic() >= due:
+                    due = time.monotonic() + 3600
+                    self.hourly()
                 self._state.jobs.reclaim_stalled(VISIBILITY_TIMEOUT)
                 ran = self.run_once()
             except Exception as exc:  # the queue itself failed (database away): try again

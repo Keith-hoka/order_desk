@@ -130,3 +130,36 @@ def test_health_and_ready_are_unauthenticated() -> None:
     client = guarded_client(SECRET)
     assert client.get("/health").status_code == 200
     assert client.get("/ready").status_code == 200  # no token, still reachable
+
+
+# --- changing the signing secret without signing everyone out ---
+
+
+def test_a_token_signed_with_the_previous_secret_is_still_good() -> None:
+    from order_desk.api.auth import decode_token, issue_token
+
+    old = issue_token("the-old-secret-0123456789-abcdefghij", "ann@a.test", org_id="org-a")
+
+    with pytest.raises(HTTPException):
+        decode_token("the-new-secret-0123456789-abcdefghij", old)
+    principal = decode_token(
+        "the-new-secret-0123456789-abcdefghij", old, "the-old-secret-0123456789-abcdefghij"
+    )
+    assert (principal.sub, principal.org_id) == ("ann@a.test", "org-a")
+
+
+def test_the_api_accepts_both_secrets_while_one_replaces_the_other() -> None:
+    from order_desk.api.auth import issue_token
+
+    new, old = "the-new-secret-0123456789-abcdefghij", "the-old-secret-0123456789-abcdefghij"
+    app = create_app(
+        Settings(adapter_model="x", vllm_base_url="", vllm_api_key="", jwt_secret=new,
+                 jwt_secret_previous=old)
+    )  # fmt: skip
+    client = TestClient(app)
+
+    def jobs(secret: str) -> int:
+        token = issue_token(secret, "ann@a.test", org_id="org-a")
+        return client.get("/jobs", headers={"Authorization": f"Bearer {token}"}).status_code
+
+    assert (jobs(new), jobs(old), jobs("some-other-secret-0123456789-abcdefg")) == (200, 200, 401)

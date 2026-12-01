@@ -477,11 +477,15 @@ def test_guesses_made_at_the_same_moment_are_all_counted() -> None:
     assert sum(let_in) == MAX_FAILURES
 
 
-def test_a_full_guard_tracks_no_new_address_rather_than_grow() -> None:
+def test_a_full_guard_refuses_a_new_address_rather_than_grow_or_wave_it_through() -> None:
     from order_desk.api.login_guard import MAX_TRACKED, LoginGuard
 
     guard = LoginGuard(clock=lambda: 0.0)
-    for n in range(MAX_TRACKED + 50):
+    for n in range(MAX_TRACKED):
         guard.enter(f"stranger-{n}@x.test")
 
+    # full of live entries: a new address is refused, not let through uncounted --
+    # otherwise filling the guard with junk would switch it off for everyone
+    assert guard.enter("victim@x.test") > 0
     assert len(guard._failures) == MAX_TRACKED
+    assert guard.enter("stranger-0@x.test") == 0  # one already counted carries on

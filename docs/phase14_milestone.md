@@ -105,3 +105,21 @@ Five gaps closed after the phase above.
   found known vulnerabilities in pyjwt, urllib3 and Next.js 16.2.10 (one a
   proxy bypass): all dependencies were upgraded, Next.js to 16.4.6. CI itself
   has still never run: nothing has been pushed.
+
+## Three more from the first gap list (2026-12-02)
+
+- **Changing the signing secret.** `JWT_SECRET_PREVIOUS` keeps tokens signed
+  with the old secret valid while the new one takes over: set it for an hour,
+  then remove it. (The web's session secret and the settings encryption key
+  are separate; changing the latter still means re-entering stored secrets.)
+- **How long messages are kept.** With `RETAIN_MESSAGES_DAYS` set, the worker
+  removes the stored email, its attachments and the copy of its text from
+  orders decided longer ago than that; the order itself stays, and an order
+  still waiting is never touched. `scripts/org_data.py` exports everything
+  held for one org as a file, or deletes it. Backups still hold deleted data
+  until they age out.
+- **Quality, from what happened.** `/quality` (admins) shows per week how many
+  orders were approved as they came, how many lines the system matched
+  without a person picking, how many fields were corrected and how many
+  messages the model never read. It is read off the audit trail and the
+  items, not measured against a benchmark.

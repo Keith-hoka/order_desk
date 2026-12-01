@@ -115,3 +115,19 @@ def sync_master(request: Request, principal: Principal | None = Depends(admin_on
     _connector(request, org_id)
     job = request.app.state.jobs.enqueue(org_id, "sync_master", {"actor": _actor(principal)})
     return job_out(job)
+
+
+quality_router = APIRouter(prefix="/org/quality")
+
+# enough events for well over a year of a small wholesaler's approvals
+QUALITY_EVENTS = 20_000
+
+
+@quality_router.get("")
+def quality(request: Request, principal: Principal | None = Depends(admin_only)) -> list[dict]:
+    """Week by week, how much of each approved order a person had to supply."""
+    from order_desk.review.quality import weekly
+
+    state, org_id = request.app.state, _org(principal)
+    events = state.audit.list(org_id, QUALITY_EVENTS)
+    return weekly(events, lambda item_id: state.review_store.get_item(item_id, org_id=org_id))

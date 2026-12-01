@@ -23,6 +23,7 @@ import type {
   MailboxSetting,
   Picks,
   ProductOption,
+  QualityWeek,
   ReviewItem,
   ReviewStatus,
   Role,
@@ -454,5 +455,12 @@ export async function retryJob(jobId: string): Promise<Job> {
     headers: await authHeaders(),
   });
   if (!res.ok) throw await refusal(res, "Could not try again");
+  return res.json();
+}
+
+/** Week by week, how much of each approved order a person had to supply. */
+export async function fetchQuality(): Promise<QualityWeek[]> {
+  const res = await fetch(`${API_BASE}/org/quality`, { headers: await authHeaders(), cache: "no-store" });
+  if (!res.ok) throw await refusal(res, "Failed to load the quality page");
   return res.json();
 }

@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from order_desk.api.auth_routes import auth_router, members_router
 from order_desk.api.billing import build_billing
 from order_desk.api.config import Settings
-from order_desk.api.erp_routes import erp_router
+from order_desk.api.erp_routes import erp_router, quality_router
 from order_desk.api.export_routes import export_router
 from order_desk.api.inbound_routes import inbound_router
 from order_desk.api.job_routes import jobs_router
@@ -186,6 +186,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inbound_router)
     app.include_router(export_router)
     app.include_router(erp_router)
+    app.include_router(quality_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:3000"],
@@ -198,6 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     init_sentry(settings.sentry_dsn)
     app.state.settings = settings
     app.state.jwt_secret = settings.jwt_secret
+    app.state.jwt_secret_previous = settings.jwt_secret_previous
     if settings.database_url:
         _wire_database(app, settings)
     else:
@@ -225,7 +227,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.txt_lookup = dns_txt_lookup
     app.state.login_guard = LoginGuard()
     app.state.erp_connector = lambda connection: connector_for(connection, settings)
-    app.state.worker = Worker(app.state, build_handlers(app.state))
+    hourly = None
+    if settings.database_url and settings.retain_messages_days:
+        from order_desk.db.retention import sweep
+
+        def hourly() -> dict:
+            return sweep(app.state.db_engine, settings.retain_messages_days)
+
+    app.state.worker = Worker(app.state, build_handlers(app.state), hourly=hourly)
     return app
 
 

@@ -54,11 +54,17 @@ def issue_token(
     return jwt.encode(payload, secret, algorithm=ALGORITHM)
 
 
-def decode_token(secret: str, token: str) -> Principal:
+def decode_token(secret: str, token: str, previous: str = "") -> Principal:
+    """`previous` is the secret being retired: a token signed with it is
+    still accepted, so the secret can be changed without signing everyone out."""
     try:
         payload = jwt.decode(token, secret, algorithms=[ALGORITHM])
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(status_code=401, detail="token expired") from exc
+    except jwt.InvalidSignatureError as exc:
+        if not previous:
+            raise HTTPException(status_code=401, detail="invalid token") from exc
+        return decode_token(previous, token)
     except jwt.InvalidTokenError as exc:
         raise HTTPException(status_code=401, detail="invalid token") from exc
     sub = payload.get("sub")
@@ -89,7 +95,8 @@ def require_auth(
             detail="missing bearer token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    principal = decode_token(secret, credentials.credentials)
+    previous = getattr(request.app.state, "jwt_secret_previous", "")
+    principal = decode_token(secret, credentials.credentials, previous)
     # the web server's sign-in token checks passwords and registers accounts;
     # it carries no org, which elsewhere would mean "every org"
     if principal.has_scope(SERVICE_SCOPE) and not request.url.path.startswith("/auth/"):

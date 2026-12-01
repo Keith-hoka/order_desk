@@ -50,6 +50,10 @@ class Settings:
     # how many of an org's approved orders are shown to the model as examples
     fewshot_max: int = 5
     fewshot_max_chars: int = 12000
+    # days a decided order's message (and its attachments) is kept; 0: for good
+    retain_messages_days: int = 0
+    # the secret being retired: tokens signed with it stay valid until removed
+    jwt_secret_previous: str = ""
     # how many messages an org may have read by the model in a calendar month;
     # past it a message waits in the queue to be keyed by hand. 0: no limit
     monthly_read_limit: int = 0
@@ -97,6 +101,8 @@ class Settings:
             extraction_model=os.environ.get("EXTRACTION_MODEL", "gpt-6.1-terra"),
             fewshot_max=int(os.environ.get("FEWSHOT_MAX", "5")),
             fewshot_max_chars=int(os.environ.get("FEWSHOT_MAX_CHARS", "12000")),
+            jwt_secret_previous=os.environ.get("JWT_SECRET_PREVIOUS", ""),
+            retain_messages_days=int(os.environ.get("RETAIN_MESSAGES_DAYS", "0")),
             monthly_read_limit=int(os.environ.get("MONTHLY_READ_LIMIT", "0")),
             unleashed_api_url=os.environ.get(
                 "UNLEASHED_API_URL", "https://api.unleashedsoftware.com"
