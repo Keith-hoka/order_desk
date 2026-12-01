@@ -18,6 +18,7 @@ from datetime import date
 from email.utils import parseaddr
 from pathlib import Path
 
+from order_desk.api.master_import import parse_purchases, teach_purchases
 from order_desk.catalog import normalize
 from order_desk.evaluation.history import load_history
 from order_desk.evaluation.pairing import Extracted, pair_orders
@@ -96,6 +97,9 @@ def _learn(state, org_id: str, item: ReviewItem, truth: TruthOrder, own: set[str
     address = parseaddr(item.sender or "")[1].lower()
     if customer and "@" in address and not is_own(address, own):
         master.learn_sender(org_id, address, code)
+    if customer:  # what was keyed in is what this customer orders
+        for line in truth.lines:
+            master.learn_purchase(org_id, code, line.sku)
 
     order = apply_edits(item.extraction, item.edits)
     resolved = [line["sku"] for line in item.resolution["lines"]]
@@ -162,7 +166,10 @@ def run_evaluation(
     learn_until: date | None = None,
     baseline: bool = False,
     saving_inputs: dict | None = None,
+    purchase_rows: list[list[str]] | None = None,
 ) -> dict:
+    """`purchase_rows` is an older sales export: what each customer bought
+    before the evaluated period, taught with the learn set and never scored."""
     messages, skipped = load_history(history_paths)
     truth, rejected = read_truth(truth_rows, truth_mapping)
     queue, store = state.jobs, state.review_store
@@ -189,6 +196,9 @@ def run_evaluation(
 
     for e, t in learn:
         _learn(state, org_id, orders[by_item[e.item_id]], t, own)
+    older_lines = 0
+    if purchase_rows:
+        older_lines, _ = teach_purchases(state.master, org_id, parse_purchases(purchase_rows)[0])
 
     # pass 2: the test set again, now that the history has been learned
     rows, lines = [], []
@@ -246,6 +256,7 @@ def run_evaluation(
             "test": len(test),
             "unpaired_messages": len(lone_messages),
             "unpaired_erp": len(lone_truth),
+            "older_sales_lines": older_lines,
         },
         "parameters": {
             "learn_share": LEARN_SHARE if learn_until is None else None,

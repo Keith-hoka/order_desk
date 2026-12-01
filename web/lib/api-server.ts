@@ -13,6 +13,7 @@ import type {
   AliasInfo,
   AuditEvent,
   CustomerOption,
+  ErpConnection,
   ExportBatch,
   ExportState,
   ImportResult,
@@ -404,4 +405,44 @@ export async function fetchExportCsv(batchId: string): Promise<Response> {
     headers: await authHeaders(),
     cache: "no-store",
   });
+}
+
+export async function getErp(): Promise<ErpConnection> {
+  const res = await fetch(`${API_BASE}/org/erp`, { headers: await authHeaders(), cache: "no-store" });
+  if (!res.ok) throw await refusal(res, "Failed to load the order system connection");
+  return res.json();
+}
+
+export async function setErp(kind: string, account: string, key: string): Promise<ErpConnection> {
+  const res = await fetch(`${API_BASE}/org/erp`, {
+    method: "PUT",
+    headers: await authHeaders(),
+    body: JSON.stringify({ kind, account, key }),
+  });
+  if (!res.ok) throw await refusal(res, "Failed to save the connection");
+  return res.json();
+}
+
+/** Ask the connected system whether it accepts the stored id and key. */
+export async function testErp(): Promise<{ ok: boolean; detail: string }> {
+  const res = await fetch(`${API_BASE}/org/erp/test`, { method: "POST", headers: await authHeaders() });
+  if (!res.ok) throw await refusal(res, "Could not test the connection");
+  return res.json();
+}
+
+/** Queue bringing in the connected system's products and customers. */
+export async function syncErp(): Promise<Job> {
+  const res = await fetch(`${API_BASE}/org/erp/sync`, { method: "POST", headers: await authHeaders() });
+  if (!res.ok) throw await refusal(res, "Could not start the sync");
+  return res.json();
+}
+
+/** Queue writing one waiting order into the connected system again. */
+export async function sendOrder(orderId: string): Promise<Job> {
+  const res = await fetch(`${API_BASE}/export/orders/${encodeURIComponent(orderId)}/send`, {
+    method: "POST",
+    headers: await authHeaders(),
+  });
+  if (!res.ok) throw await refusal(res, "Could not send the order");
+  return res.json();
 }

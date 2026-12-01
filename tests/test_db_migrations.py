@@ -19,6 +19,7 @@ TABLES = {
     "products",
     "customers",
     "aliases",
+    "purchases",
     "orders",
     "export_batches",
 }

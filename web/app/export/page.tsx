@@ -5,8 +5,9 @@ import { fetchExportState } from "@/lib/api-server";
 import { getT } from "@/lib/i18n-server";
 import type { ExportOrder, ExportState } from "@/lib/types";
 import { ExportButton } from "./export-button";
+import { SendButton } from "./send-button";
 
-function OrderRows({ orders }: { orders: ExportOrder[] }) {
+function OrderRows({ orders, erp }: { orders: ExportOrder[]; erp?: string | null }) {
   return (
     <table className="w-full border-collapse text-left text-xs">
       <tbody>
@@ -18,7 +19,18 @@ function OrderRows({ orders }: { orders: ExportOrder[] }) {
             <td className="py-1.5 pr-3 text-ink-soft">{o.customer_po ?? "—"}</td>
             <td className="py-1.5 text-ink-soft">
               {o.lines.map((l) => `${l.quantity} × ${l.sku}`).join(", ")}
+              {o.erp_error && (
+                <p className="mt-1 text-brick">
+                  {erp}: {o.erp_error}
+                </p>
+              )}
             </td>
+            {o.erp_ref && <td className="py-1.5 pl-3 font-mono text-sage">{o.erp_ref}</td>}
+            {erp && !o.erp_ref && (
+              <td className="py-1.5 pl-3">
+                <SendButton orderId={o.order_id} />
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -65,7 +77,12 @@ export default async function ExportPage() {
             </p>
             {state.waiting.length > 0 ? (
               <>
-                <OrderRows orders={state.waiting} />
+                {state.erp && (
+                  <p className="mb-2 text-xs text-ink-soft">
+                    {t("export.erp_waiting", { erp: state.erp })}
+                  </p>
+                )}
+                <OrderRows orders={state.waiting} erp={state.erp} />
                 <ExportButton profiles={state.profiles} />
               </>
             ) : (
@@ -82,6 +99,15 @@ export default async function ExportPage() {
                 {t("export.changed_note")}
               </p>
               <OrderRows orders={state.changed} />
+            </section>
+          )}
+
+          {state.sent.length > 0 && (
+            <section>
+              <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
+                {t("export.sent", { erp: state.erp ?? "ERP" })}
+              </p>
+              <OrderRows orders={state.sent} />
             </section>
           )}
 

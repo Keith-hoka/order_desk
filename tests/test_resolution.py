@@ -5,7 +5,7 @@ import pytest
 from order_desk.api.master import InMemoryMasterStore, MasterCustomer, MasterProduct
 from order_desk.ingest.standardize import standardize_email
 from order_desk.review.priority import FieldFlag, ReviewItem
-from order_desk.review.resolution import resolve_item
+from order_desk.review.resolution import learn_from_approval, resolve_item
 
 
 def line(product, qty=5, unit="pcs"):
@@ -256,3 +256,43 @@ def test_own_domains_keep_only_the_address_on_a_public_mail_service() -> None:
     assert own == {"wholesaler.test", "clerk.wholesaler@gmail.com"}
     assert is_own("anyone@wholesaler.test", own) and is_own("clerk.wholesaler@gmail.com", own)
     assert not is_own("customer@gmail.com", own)
+
+
+LAMPS = [
+    MasterProduct("LED-40", "LED batten 600mm 20W 4000K", "each"),
+    MasterProduct("LED-60", "LED batten 600mm 20W 6000K", "each"),
+]
+
+
+def test_a_tie_decided_by_what_the_customer_ordered_before_is_flagged(master) -> None:
+    master.upsert_products("org-a", LAMPS)
+    master.learn_purchase("org-a", "C001", "LED-60")
+    it = item(line("LED batten 600mm 20W", 6, "each"))
+
+    resolve_item(it, master, set())
+
+    resolved = it.resolution["lines"][0]
+    assert (resolved["sku"], resolved["method"]) == ("LED-60", "history")
+    assert codes(it) == [("sku_history", "line_items.0")]
+    assert it.priority == 4.0
+
+
+def test_another_customers_orders_decide_nothing(master) -> None:
+    master.upsert_products("org-a", LAMPS)
+    master.learn_purchase("org-a", "C999", "LED-60")
+    it = item(line("LED batten 600mm 20W", 6, "each"))
+
+    resolve_item(it, master, set())
+
+    assert it.resolution["lines"][0]["sku"] is None
+
+
+def test_an_approved_order_is_remembered_as_what_the_customer_orders(master) -> None:
+    master.upsert_products("org-a", LAMPS)
+    it = item(line("20A single pole breaker", 12), line("LED batten 600mm 20W", 6, "each"))
+    it.picks = {"lines": {"1": "LED-40"}}
+    resolve_item(it, master, set())
+
+    learn_from_approval(it, master, set())
+
+    assert master.bought("org-a", "C001") == {"BRK-20", "LED-40"}

@@ -33,6 +33,9 @@ class SsoClaim:
 
 
 EMPTY_MAILBOX = {"host": "", "address": "", "password": ""}
+# the org's own system that approved orders are written into: which one,
+# the account id it gave the org, and the key that goes with it
+EMPTY_ERP = {"kind": "", "account": "", "key": ""}
 
 
 class OrgSettings(Protocol):
@@ -40,6 +43,11 @@ class OrgSettings(Protocol):
     def set_webhook(self, org_id: str, url: str) -> None: ...
     def get_mailbox(self, org_id: str) -> dict: ...
     def set_mailbox(self, org_id: str, host: str, address: str, password: str) -> None: ...
+    def get_erp(self, org_id: str) -> dict: ...
+    def set_erp(self, org_id: str, kind: str, account: str, key: str) -> None:
+        """An empty kind disconnects."""
+        ...
+
     def get_inbound_token_hash(self, org_id: str) -> str: ...
     def set_inbound_token_hash(self, org_id: str, token_hash: str) -> None:
         """Empty turns the org's inbound webhook off."""
@@ -86,6 +94,7 @@ class InMemoryOrgSettings:
     def __init__(self) -> None:
         self._webhooks: dict[str, str] = {}
         self._mailboxes: dict[str, dict] = {}
+        self._erp: dict[str, dict] = {}
         self._inbound: dict[str, str] = {}
         self._sso_claims: dict[str, SsoClaim] = {}
 
@@ -100,6 +109,12 @@ class InMemoryOrgSettings:
 
     def set_mailbox(self, org_id: str, host: str, address: str, password: str) -> None:
         self._mailboxes[org_id] = {"host": host, "address": address, "password": password}
+
+    def get_erp(self, org_id: str) -> dict:
+        return self._erp.get(org_id, dict(EMPTY_ERP))
+
+    def set_erp(self, org_id: str, kind: str, account: str, key: str) -> None:
+        self._erp[org_id] = {"kind": kind, "account": account, "key": key}
 
     def get_inbound_token_hash(self, org_id: str) -> str:
         return self._inbound.get(org_id, "")
@@ -157,6 +172,14 @@ class JsonOrgSettings:
             "address": address,
             "password": password,
         }
+        self._persist()
+
+    def get_erp(self, org_id: str) -> dict:
+        return self._data.get(org_id, {}).get("erp", dict(EMPTY_ERP))
+
+    def set_erp(self, org_id: str, kind: str, account: str, key: str) -> None:
+        # plaintext at rest, like the mailbox password: the file store is for demos
+        self._data.setdefault(org_id, {})["erp"] = {"kind": kind, "account": account, "key": key}
         self._persist()
 
     def get_inbound_token_hash(self, org_id: str) -> str:

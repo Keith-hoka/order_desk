@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from order_desk.api.auth_routes import auth_router, members_router
 from order_desk.api.billing import build_billing
 from order_desk.api.config import Settings
+from order_desk.api.erp_routes import erp_router
 from order_desk.api.export_routes import export_router
 from order_desk.api.inbound_routes import inbound_router
 from order_desk.api.job_routes import jobs_router
@@ -20,6 +21,7 @@ from order_desk.api.observability import RequestContext, configure_logging, init
 from order_desk.api.review_routes import dns_txt_lookup, org_router, review_router
 from order_desk.api.routes import router
 from order_desk.api.tracing import build_tracer
+from order_desk.erp.base import connector_for
 from order_desk.fulfillment.notify import build_notifier
 from order_desk.jobs.handlers import build_handlers
 from order_desk.jobs.worker import Worker
@@ -182,6 +184,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(jobs_router)
     app.include_router(inbound_router)
     app.include_router(export_router)
+    app.include_router(erp_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:3000"],
@@ -219,6 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.order_sink = app.state.orders or file_sink
     app.state.notifier = build_notifier(settings.slack_webhook_url or None)
     app.state.txt_lookup = dns_txt_lookup
+    app.state.erp_connector = lambda connection: connector_for(connection, settings)
     app.state.worker = Worker(app.state, build_handlers(app.state))
     return app
 

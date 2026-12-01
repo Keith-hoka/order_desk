@@ -139,6 +139,13 @@ reset also loads a second demo org built for this — sign in as
 `demo-electrical@order-desk.test` / `demo1234`. The UI reads in English,
 简体中文 and 繁體中文; admins download approved orders as a CSV on `/export`.
 
+**Straight into the customer's system.** An org on Unleashed connects on
+`/settings`: approved orders are written there as Parked drafts and its
+products and customers are read from it. Written from Unleashed's
+documentation, not yet run against a live account; `scripts/mock_unleashed.py`
+stands in for a demo (`UNLEASHED_API_URL=http://localhost:9500`) and
+`scripts/erp_check.py` checks a real one. → [Phase 14](docs/phase14_milestone.md)
+
 **On a prospect's own orders:**
 
 ```bash
@@ -182,12 +189,15 @@ Every one of these is stated in the milestone docs too, not just here.
 - **Jobs are at-least-once**, made safe by idempotent handlers. A job that
   fails six times over a quarter of an hour stays failed; there is no re-queue
   button yet.
-- **Not run:** `docker compose up`, the CI workflow, a real identity provider,
-  a real Postmark delivery, a real Sentry project. → [Phase 12](docs/phase12_milestone.md)
-- **The attachment path is measured on invented data only:** 81% of order
-  lines right before review (95% interval 73-90%) on 11 scored demo orders. No
-  real customer's orders, scans or handwriting have been run, and only a
-  generic export layout ships. → [Phase 13](docs/phase13_milestone.md)
+- **Not run:** a cloud deployment (the production stack has run on a laptop
+  only), the CI workflow, a real identity provider, a real Postmark delivery,
+  a real Sentry project, a live Unleashed account. → [Phase 12](docs/phase12_milestone.md)
+- **The attachment path is measured on invented data only:** 89% of order
+  lines right before review (95% interval 80-100%) on 11 scored demo orders;
+  every product the system filled in was right, the rest it left for a person.
+  No real customer's orders, scans or handwriting have been run, and only a
+  generic export layout ships. → [Phase 13](docs/phase13_milestone.md),
+  [Phase 14](docs/phase14_milestone.md)
 - **The adapter is served from one Modal endpoint.** Single point of failure.
 
 ## Layout

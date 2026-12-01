@@ -65,6 +65,7 @@ export interface Check {
     | "attachments_not_read"
     | "sku_unresolved"
     | "sku_fuzzy"
+    | "sku_history"
     | "customer_unresolved"
     | "quantity_below_moq"
     | "quantity_above_max"
@@ -95,7 +96,8 @@ export interface CustomerOption {
 export interface LineResolution {
   sku: string | null;
   name: string | null;
-  method: "code" | "alias" | "name" | "fuzzy" | "pick" | "unresolved";
+  method:
+    "code" | "alias" | "name" | "fuzzy" | "history" | "pick" | "unresolved";
   score: number;
   candidates: ProductOption[];
 }
@@ -204,6 +206,10 @@ export interface ExportOrder {
   customer_po: string | null;
   amends: string | null;
   lines: { sku: string; product_name: string; quantity: number }[];
+  /** the reference the org's own system gave the order once it was written there */
+  erp_ref: string | null;
+  /** why the last attempt to write it there failed, if it did */
+  erp_error: string | null;
 }
 
 export interface ExportProfile {
@@ -225,4 +231,15 @@ export interface ExportState {
   waiting: ExportOrder[];
   changed: ExportOrder[];
   batches: ExportBatch[];
+  sent: ExportOrder[];
+  /** the system approved orders are written into, when the org has connected one */
+  erp: string | null;
+}
+
+/** The org's connection to its own order system. The key is never returned. */
+export interface ErpConnection {
+  configured: boolean;
+  kind: string | null;
+  name: string | null;
+  account: string | null;
 }

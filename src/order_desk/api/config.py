@@ -50,6 +50,9 @@ class Settings:
     # how many of an org's approved orders are shown to the model as examples
     fewshot_max: int = 5
     fewshot_max_chars: int = 12000
+    # where the Unleashed connector sends its requests: the real service, or
+    # scripts/mock_unleashed.py for a demo without an account
+    unleashed_api_url: str = "https://api.unleashedsoftware.com"
 
     @property
     def encryption_key(self) -> str:
@@ -91,4 +94,7 @@ class Settings:
             extraction_model=os.environ.get("EXTRACTION_MODEL", "gpt-6.1-terra"),
             fewshot_max=int(os.environ.get("FEWSHOT_MAX", "5")),
             fewshot_max_chars=int(os.environ.get("FEWSHOT_MAX_CHARS", "12000")),
+            unleashed_api_url=os.environ.get(
+                "UNLEASHED_API_URL", "https://api.unleashedsoftware.com"
+            ),
         )

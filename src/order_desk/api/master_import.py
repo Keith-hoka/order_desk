@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import re
 
-from order_desk.api.master import MasterCustomer, MasterProduct
+from order_desk.api.master import MasterCustomer, MasterProduct, MasterStore
+from order_desk.catalog import normalize
 from order_desk.ingest.attachments import CSV, XLSX, Attachment, sniff, table_rows
 
 PRODUCT_HEADERS = {
@@ -31,6 +32,12 @@ CUSTOMER_HEADERS = {
              "客戶名稱", "公司", "名称", "名稱"),
     "emails": ("email", "emails", "email address", "contact email", "邮箱", "電郵", "邮件"),
     "domains": ("domain", "domains", "email domain", "域名", "網域"),
+}  # fmt: skip
+PURCHASE_HEADERS = {
+    "customer": ("customer", "customer name", "customer code", "card id", "company",
+                 "客户", "客戶", "客户名称", "客戶名稱"),
+    "sku": ("item code", "sku", "item no", "item number", "product code", "code", "stock code",
+            "产品编号", "產品編號", "货号", "貨號"),
 }  # fmt: skip
 
 
@@ -147,3 +154,48 @@ def parse_customers(
         senders = _split(_cell(row, columns, "emails")) + _split(_cell(row, columns, "domains"))
         customers.append(MasterCustomer(code, name, tuple(senders)))
     return customers, rejected
+
+
+def parse_purchases(
+    rows: list[list[str]], mapping: dict[str, str] | None = None
+) -> tuple[list[tuple[str, str]], list[dict]]:
+    """(customer, item code) for every line of a past sales export: what each
+    customer has been keyed in for."""
+    if not rows:
+        return [], [{"row": 1, "reason": "the file is empty"}]
+    header = rows[0]
+    columns = _columns(header, PURCHASE_HEADERS, mapping or {})
+    for field, what in (("customer", "customer"), ("sku", "item code")):
+        if field not in columns:
+            return [], _missing_column(header, what)
+    purchases, rejected = [], []
+    for number, row in enumerate(rows[1:], start=2):
+        if not any(cell.strip() for cell in row):
+            continue
+        customer, sku = _cell(row, columns, "customer"), _cell(row, columns, "sku")
+        if not customer or not sku:
+            reason = "no customer" if not customer else "no item code"
+            rejected.append({"row": number, "reason": reason})
+            continue
+        purchases.append((customer, sku))
+    return purchases, rejected
+
+
+def teach_purchases(
+    master: MasterStore, org_id: str, purchases: list[tuple[str, str]]
+) -> tuple[int, list[str]]:
+    """Remember each line for the customer it names, by code or by name.
+    Returns how many were learned and the customers the master does not know."""
+    known = {}
+    for customer in master.list_customers(org_id):
+        known[normalize(customer.code)] = known[normalize(customer.name)] = customer.code
+    taught, unknown = 0, []
+    for customer, sku in purchases:
+        code = known.get(normalize(customer))
+        if code is None:
+            if customer not in unknown:
+                unknown.append(customer)
+            continue
+        master.learn_purchase(org_id, code, sku)
+        taught += 1
+    return taught, unknown

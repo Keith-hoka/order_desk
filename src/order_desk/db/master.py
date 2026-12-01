@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from order_desk.api.master import Alias, MasterCustomer, MasterProduct
 from order_desk.catalog import normalize
-from order_desk.db.models import AliasRow, CustomerRow, ProductRow
+from order_desk.db.models import AliasRow, CustomerRow, ProductRow, PurchaseRow
 
 ORG_WIDE = ""  # the customer_code of an alias that holds for the whole org
 
@@ -138,6 +138,17 @@ class SqlMasterStore:
                 for row in session.scalars(stmt)
             ]
 
+    def learn_purchase(self, org_id: str, customer_code: str, sku: str) -> None:
+        with Session(self._engine) as session, session.begin():
+            session.merge(PurchaseRow(org_id=org_id, customer_code=customer_code, sku=sku))
+
+    def bought(self, org_id: str, customer_code: str) -> set[str]:
+        stmt = select(PurchaseRow.sku).where(
+            PurchaseRow.org_id == org_id, PurchaseRow.customer_code == customer_code
+        )
+        with Session(self._engine) as session:
+            return set(session.scalars(stmt))
+
     def delete_alias(self, org_id: str, mention: str, customer_code: str | None) -> None:
         with Session(self._engine) as session, session.begin():
             row = session.get(AliasRow, (org_id, customer_code or ORG_WIDE, normalize(mention)))
@@ -146,5 +157,5 @@ class SqlMasterStore:
 
     def purge(self, org_id: str) -> None:
         with Session(self._engine) as session, session.begin():
-            for table in (ProductRow, CustomerRow, AliasRow):
+            for table in (ProductRow, CustomerRow, AliasRow, PurchaseRow):
                 session.execute(delete(table).where(table.org_id == org_id))

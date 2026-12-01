@@ -6,6 +6,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from order_desk.api.org_settings import (
+    EMPTY_ERP,
     EMPTY_MAILBOX,
     NO_CLAIM,
     ClaimChanged,
@@ -25,6 +26,9 @@ def _row(session: Session, org_id: str) -> OrgSettingsRow:
             mailbox_host="",
             mailbox_address="",
             mailbox_password_enc="",
+            erp_kind="",
+            erp_account="",
+            erp_key_enc="",
             sso_domain_verified=False,
         )
         session.add(row)
@@ -32,8 +36,9 @@ def _row(session: Session, org_id: str) -> OrgSettingsRow:
 
 
 class SqlOrgSettings:
-    """The webhook URL and the mailbox password are Fernet tokens in the
-    table; the host and address are not secrets and stay readable."""
+    """The webhook URL, the mailbox password and the ERP key are Fernet
+    tokens in the table; hosts, addresses and account ids are not secrets
+    and stay readable."""
 
     def __init__(self, engine: Engine, box: SecretBox) -> None:
         self._engine = engine
@@ -65,6 +70,23 @@ class SqlOrgSettings:
             row.mailbox_host = host
             row.mailbox_address = address
             row.mailbox_password_enc = self._box.encrypt(password)
+
+    def get_erp(self, org_id: str) -> dict:
+        with Session(self._engine) as session:
+            row = session.get(OrgSettingsRow, org_id)
+            if row is None:
+                return dict(EMPTY_ERP)
+            return {
+                "kind": row.erp_kind,
+                "account": row.erp_account,
+                "key": self._box.decrypt_or_unset(row.erp_key_enc),
+            }
+
+    def set_erp(self, org_id: str, kind: str, account: str, key: str) -> None:
+        with Session(self._engine) as session, session.begin():
+            row = _row(session, org_id)
+            row.erp_kind, row.erp_account = kind, account
+            row.erp_key_enc = self._box.encrypt(key)
 
     def get_inbound_token_hash(self, org_id: str) -> str:
         with Session(self._engine) as session:

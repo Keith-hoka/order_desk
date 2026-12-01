@@ -13,12 +13,16 @@ import {
   listCustomers,
   rotateInboundToken,
   searchProducts,
+  sendOrder,
+  setErp,
   setPicks,
   setSsoDomain,
   verifySsoDomain,
   setMailbox,
   setSlackWebhook,
   submitReview,
+  syncErp,
+  testErp,
 } from "@/lib/api-server";
 import type {
   CustomerOption,
@@ -253,6 +257,52 @@ export async function createExportBatchAction(
     const batch = await createExportBatch(profile);
     revalidatePath("/export");
     return { id: batch.id };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Connect the org to its own order system, or disconnect it (all empty). Admin only. */
+export async function saveErpAction(
+  kind: string,
+  account: string,
+  key: string
+): Promise<{ ok: true } | { error: string }> {
+  try {
+    await setErp(kind, account, key);
+    revalidatePath("/settings");
+    revalidatePath("/export");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Ask the connected system whether it accepts the stored id and key. */
+export async function testErpAction(): Promise<{ ok: boolean; detail: string }> {
+  try {
+    return await testErp();
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Queue bringing in the connected system's products and customers. */
+export async function syncErpAction(): Promise<{ ok: true } | { error: string }> {
+  try {
+    await syncErp();
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Queue writing one waiting order into the connected system again. */
+export async function sendOrderAction(orderId: string): Promise<{ ok: true } | { error: string }> {
+  try {
+    await sendOrder(orderId);
+    revalidatePath("/export");
+    return { ok: true };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

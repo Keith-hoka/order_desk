@@ -4,6 +4,7 @@ import csv
 import json
 import mailbox
 import re
+from datetime import date
 from email.message import EmailMessage
 
 import pytest
@@ -211,6 +212,11 @@ def test_every_figure_traces_to_the_files(state, history, truth_rows, tmp_path) 
     for lang in ("en", "zh-Hans", "zh-Hant"):
         html = (out / f"report.{lang}.html").read_text(encoding="utf-8")
         assert "100%" in html and "50%" in html
+    filled = sum(int(o["filled_lines"]) for o in test_rows)
+    assert right / filled == result["scores"]["filled_right_share"]["value"] == 1.0
+    assert result["scores"]["left_share"]["value"] == 0.0
+    english = (out / "report.en.html").read_text(encoding="utf-8")
+    assert "filled in" in english and "left for a person" in english
 
 
 def test_learn_until_sets_the_split_by_date(state, history, truth_rows, tmp_path) -> None:
@@ -247,3 +253,57 @@ def test_purge_removes_the_engagement(state, history, truth_rows, tmp_path) -> N
     assert state.review_store.list_items(ORG) == []
     assert state.master.list_products(ORG) == [] and state.master.aliases(ORG) == []
     assert state.jobs.list_recent(ORG) == []
+
+
+def test_the_earlier_orders_teach_which_variant_a_customer_means(state, tmp_path) -> None:
+    """Later orders leave the colour temperature off. What the same customer
+    was keyed in for earlier is the only thing that tells the two apart."""
+    state.master.upsert_products(
+        ORG,
+        [
+            MasterProduct("LED-40", "LED batten 600mm 20W 4000K", "each"),
+            MasterProduct("LED-60", "LED batten 600mm 20W 6000K", "each"),
+        ],
+    )
+    folder = tmp_path / "history"
+    folder.mkdir()
+    rows = [["Order No", "Customer", "Order Date", "Item Code", "Qty"]]
+    for day in range(1, 11):
+        wording = "LED batten 600mm 20W 6000K" if day <= 7 else "LED batten 600mm 20W"
+        (folder / f"order-{day:02d}.eml").write_bytes(eml(day, f"{day} x {wording}\n"))
+        rows.append([f"SO-{day}", "Acme Electrical", f"2026-11-{day:02d}", "LED-60", str(day)])
+
+    result = run_evaluation(state, ORG, [folder], rows, tmp_path / "out", baseline=True)
+
+    assert result["counts"]["test"] == 3
+    assert result["baseline"]["lines_right_share"]["value"] == 0.0
+    assert result["scores"]["lines_right_share"]["value"] == 1.0
+
+
+def test_older_sales_lines_teach_what_the_recent_orders_never_showed(state, tmp_path) -> None:
+    """A year of sales lines says which variant this customer buys, though no
+    order in the evaluated month spelled it out."""
+    state.master.upsert_products(
+        ORG,
+        [
+            MasterProduct("LED-40", "LED batten 600mm 20W 4000K", "each"),
+            MasterProduct("LED-60", "LED batten 600mm 20W 6000K", "each"),
+        ],
+    )
+    state.master.upsert_customers(ORG, [MasterCustomer("C001", "Acme Electrical", ("acme.test",))])
+    folder = tmp_path / "history"
+    folder.mkdir()
+    rows = [["Order No", "Customer", "Order Date", "Item Code", "Qty"]]
+    for day in range(1, 11):
+        (folder / f"order-{day:02d}.eml").write_bytes(eml(day, f"{day} x LED batten 600mm 20W\n"))
+        rows.append([f"SO-{day}", "Acme Electrical", f"2026-11-{day:02d}", "LED-60", str(day)])
+    older = [["Invoice", "Customer", "Item Code"], ["INV-1", "Acme Electrical", "LED-60"]]
+
+    result = run_evaluation(
+        state, ORG, [folder], rows, tmp_path / "out", baseline=True,
+        learn_until=date(2026, 10, 31), purchase_rows=older,
+    )  # fmt: skip
+
+    assert (result["counts"]["learn"], result["counts"]["test"]) == (0, 10)
+    assert result["baseline"]["lines_right_share"]["value"] == 0.0
+    assert result["scores"]["lines_right_share"]["value"] == 1.0

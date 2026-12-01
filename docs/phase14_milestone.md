@@ -1,0 +1,81 @@
+# Phase 14: matching accuracy, one ERP written to directly, a real deployment
+
+Three things a first customer needs, done on 2026-12-01. What ran, where, and
+what did not.
+
+## Matching: why the demo scored 81%, and what changed
+
+Of the 37 scored demo lines, 7 were wrong, all in matching a customer's
+wording to a product (every quantity was right): 4 had the right product
+ranked first but under the similarity threshold; 2 were a wrong variant,
+taken as the first of several equal candidates; 1 named a family without its
+colour. The old matcher would also have matched "16A single pole breaker" to
+the 20A breaker at 91%.
+
+The matcher now accepts a product only when it is the one product that has
+every word the customer wrote: sizes and ratings must agree exactly, plain
+words may be plurals or simple typos, courtesies are dropped. Products that
+fit equally are never picked between, unless this customer has ordered
+exactly one of them before (a new purchase history, taught by approvals, by
+the evaluation's earlier orders and by an older sales export:
+`import_master.py purchases`, `customer_eval.py --purchases`).
+
+| Demo evaluation (11 orders, 37 lines, real model, 47 calls) | before | now |
+|---|---|---|
+| Lines right before review | 81% (73–90) | 89% (80–100) |
+| Of the lines the system filled in, right | 30 of 32 | 33 of 33 |
+| Lines left for a person | 5 | 4 |
+| Orders fully right | 45% | 73% |
+| Day one, nothing learned | 78% | 86% |
+
+The four lines left are variants the customer did not name and had never
+ordered. On this invented data that is the ceiling without asking someone;
+real customers reorder the same things, and only their data can say how much
+that helps. A model-assisted pick among candidates was not built: on this
+data it would add about one line.
+
+The evaluation itself was wrong in one way: an order with no product matched
+was never paired with its ERP order, so the hardest orders were left out of
+the score. Pairing now also counts quantities. The report shows two more
+figures: of the lines the system filled in, how many were right; and how
+many it left for a person.
+
+## Orders written straight into Unleashed
+
+An org connects on Settings (API id and key, stored encrypted, never shown
+again). From then on an approved order is written into Unleashed by a job as
+a **Parked** draft at the prices Unleashed reports for that customer; the
+order number comes back and shows on Export. A refusal shows with
+Unleashed's own words and can be sent again. Products and customers can be
+brought in from Unleashed instead of imported from files. An order with no
+connection still waits for the CSV export.
+
+**Not run against a live Unleashed account.** It is written from Unleashed's
+documentation and tested against a stand-in built from the same pages
+(`scripts/mock_unleashed.py`). `scripts/erp_check.py` is the first thing to
+run on a real account; a free 14-day trial can use the API. Open in the
+documentation, so to be settled there: how half a cent is rounded (half up
+here); what a repeated POST to one order id returns; the shape of an error
+body. Refused rather than guessed: a customer with a standing discount, a
+product with no sell price.
+
+Why Unleashed: one call makes a draft order, a repeat is detectable, and the
+API comes with the plan. Cin7 Core needs two or three calls with an unclear
+quote step, no protection against duplicates, and sells its API as an
+add-on. MYOB needs an approved, paid developer membership (from $110 a
+month) and an OAuth consent per company file, and its terms restrict sending
+its data to AI models.
+
+## A real deployment, with backups
+
+`deploy/compose.prod.yml` was run for the first time (Docker on a laptop,
+`APP_DOMAIN=localhost`). The web image did not build: Next.js 16 no longer
+accepts `middleware.ts` as written (now `proxy.ts`). After that: sign-up and
+sign-in over HTTPS, an order email posted to the inbound webhook through the
+proxy, read by the worker, approved and exported. A `backup` service dumps
+the database daily into `deploy/backups/`; `deploy/restore.sh` puts one back.
+Drill: database volume deleted, restored, every table's row count identical.
+
+Not run: a cloud VM, a public hostname with a real certificate, a real mail
+provider, copying dumps off the machine (documented, not automated). There
+is no throttling of sign-in attempts.

@@ -4,6 +4,9 @@ The headline is the share of ERP order lines reproduced with the right SKU
 and the right quantity before anyone reviewed them. A wrong line counts as
 wrong even when the system flagged it: the flag is measured separately, as
 how often a wrong order was flagged and how often a clean one was right.
+A line the system left for a person counts against the headline too, so two
+more figures say which kind of miss it was: of the lines the system filled a
+product in for, how many were right; and how many lines it left open.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ def score_order(predicted: list[tuple[str | None, int | None]], truth: list[Trut
     return {
         "erp_lines": len(truth),
         "extracted_lines": len(predicted),
+        "filled_lines": sum(1 for sku, _ in predicted if sku),
         "lines_right": lines_right,
         "skus_right": sum((our_skus & their_skus).values()),
         "fully_correct": lines_right == len(truth) == len(predicted),
@@ -48,6 +52,14 @@ METRICS = {
     "orders_fully_correct_share": lambda r: (sum(x["fully_correct"] for x in r), len(r)),
     "line_precision": lambda r: (
         sum(x["lines_right"] for x in r),
+        sum(x["extracted_lines"] for x in r),
+    ),
+    "filled_right_share": lambda r: (
+        sum(x["lines_right"] for x in r),
+        sum(x["filled_lines"] for x in r),
+    ),
+    "left_share": lambda r: (
+        sum(x["extracted_lines"] - x["filled_lines"] for x in r),
         sum(x["extracted_lines"] for x in r),
     ),
     "sku_accuracy": lambda r: (sum(x["skus_right"] for x in r), sum(x["erp_lines"] for x in r)),

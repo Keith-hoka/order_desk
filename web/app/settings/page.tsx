@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import {
+  getErp,
   getInboundToken,
   getMailbox,
   getSlackWebhook,
@@ -10,6 +11,7 @@ import {
 import { SettingsPanels } from "./settings-panels";
 import type {
   AliasInfo,
+  ErpConnection,
   InboundTokenStatus,
   MailboxSetting,
   SsoDomainStatus,
@@ -25,14 +27,16 @@ export default async function SettingsPage() {
   let inbound: InboundTokenStatus = { configured: false };
   let ssoDomain: SsoDomainStatus = { domain: "", verified: false, txt_name: null, txt_value: null };
   let aliases: AliasInfo[] = [];
+  let erp: ErpConnection = { configured: false, kind: null, name: null, account: null };
   let error: string | null = null;
   const isAdmin = user?.role === "admin";
   try {
-    [mailbox, webhook, inbound, ssoDomain] = await Promise.all([
+    [mailbox, webhook, inbound, ssoDomain, erp] = await Promise.all([
       getMailbox(),
       getSlackWebhook(),
       getInboundToken(),
       getSsoDomain(),
+      getErp(),
     ]);
     // what the matcher has learned is the admin's to see and prune
     if (isAdmin) aliases = await listAliases();
@@ -65,6 +69,7 @@ export default async function SettingsPage() {
           inbound={inbound}
           ssoDomain={ssoDomain}
           aliases={aliases}
+          erp={erp}
           isAdmin={isAdmin}
         />
       )}

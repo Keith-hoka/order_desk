@@ -25,3 +25,6 @@ data/*.db-shm
 
 # node deps (web/ has its own too)
 node_modules/
+
+# database dumps written by deploy/backup.sh: a customer's whole data
+deploy/backups/

@@ -108,12 +108,26 @@ def test_purge_removes_only_that_orgs_master(store) -> None:
         store.upsert_products(org, [BREAKER])
         store.upsert_customers(org, [ACME])
         store.learn_alias(org, "breaker", "BRK-20", None, "review")
+        store.learn_purchase(org, "C001", "BRK-20")
 
     store.purge("org-a")
 
     assert (store.list_products("org-a"), store.list_customers("org-a")) == ([], [])
     assert store.aliases("org-a") == []
+    assert store.bought("org-a", "C001") == set()
     assert len(store.list_products("org-b")) == 1 and len(store.aliases("org-b")) == 1
+    assert store.bought("org-b", "C001") == {"BRK-20"}
+
+
+def test_what_a_customer_has_ordered_is_remembered_per_customer(store) -> None:
+    store.learn_purchase("org-a", "C001", "BRK-20")
+    store.learn_purchase("org-a", "C001", "BRK-20")
+    store.learn_purchase("org-a", "C002", "CAB-25")
+
+    assert store.bought("org-a", "C001") == {"BRK-20"}
+    assert store.bought("org-a", "C002") == {"CAB-25"}
+    assert store.bought("org-a", "C003") == set()
+    assert store.bought("org-b", "C001") == set()
 
 
 def test_the_demo_org_gets_the_packaged_catalogue(store) -> None:

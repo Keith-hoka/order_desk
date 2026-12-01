@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 ORDER_COLUMNS = ["set", "item_id", "erp_ref", "customer", "date", "erp_lines", "extracted_lines",
-                 "lines_right", "skus_right", "fully_correct", "clean",
+                 "filled_lines", "lines_right", "skus_right", "fully_correct", "clean",
                  "baseline_lines_right"]  # fmt: skip
 
 TEXT = {
@@ -26,7 +26,8 @@ TEXT = {
         "Answer key: what your staff entered into your system.",
         "baseline": "On day one, before learning from your history",
         "fully": "Orders with every line right",
-        "precision": "Of the lines the system produced, the share that were right",
+        "filled": "Of the lines the system filled in a product for, the share that were right",
+        "left": "Lines the system left for a person to pick the product",
         "sku": "Lines with the right product",
         "quantity": "Right quantity, where the product was right",
         "clean": "Orders the system marked as needing no attention that were fully right",
@@ -50,7 +51,8 @@ TEXT = {
         "对照答案：您的员工录入系统的内容。",
         "baseline": "第一天、尚未学习您的历史订单时",
         "fully": "每一行都正确的订单",
-        "precision": "系统产生的订单行中正确的比例",
+        "filled": "系统自己填入产品的订单行中，正确的比例",
+        "left": "系统没有把握、留给人工选择产品的订单行",
         "sku": "产品正确的订单行",
         "quantity": "产品正确时，数量也正确的比例",
         "clean": "系统标为无需处理、且完全正确的订单",
@@ -74,7 +76,8 @@ TEXT = {
         "對照答案：您的員工輸入系統的內容。",
         "baseline": "第一天、尚未學習您的歷史訂單時",
         "fully": "每一行都正確的訂單",
-        "precision": "系統產生的訂單行中正確的比例",
+        "filled": "系統自己填入產品的訂單行中，正確的比例",
+        "left": "系統沒有把握、留給人工選擇產品的訂單行",
         "sku": "產品正確的訂單行",
         "quantity": "產品正確時，數量也正確的比例",
         "clean": "系統標為無需處理、且完全正確的訂單",
@@ -120,10 +123,11 @@ def _pct(metric: dict, text: dict) -> str:
 def render(result: dict, lang: str) -> str:
     text, scores, counts = TEXT[lang], result["scores"], result["counts"]
     rows = [
+        ("filled", "filled_right_share"),
+        ("left", "left_share"),
         ("fully", "orders_fully_correct_share"),
         ("sku", "sku_accuracy"),
         ("quantity", "quantity_accuracy"),
-        ("precision", "line_precision"),
         ("clean", "clean_orders_correct_share"),
         ("flagged", "wrong_orders_flagged_share"),
     ]

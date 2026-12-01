@@ -3,9 +3,10 @@
 Computed against the org's master and stored on the item, so the review
 screen shows it and fulfilment uses exactly what the reviewer saw. A
 reviewer's pick always wins over the resolver. Resolution raises its own
-checks: an unresolved customer or line blocks approve; a fuzzy match, a
-quantity outside the product's range or a unit that disagrees with the
-product's only flag -- they are for a person to look at, never a hold.
+checks: an unresolved customer or line blocks approve; a fuzzy match, a tie
+decided by what the customer ordered before, a quantity outside the product's
+range or a unit that disagrees with the product's only flag -- they are for a
+person to look at, never a hold.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ PUBLIC_MAIL_DOMAINS = frozenset(
 
 SKU_UNRESOLVED = "sku_unresolved"
 SKU_FUZZY = "sku_fuzzy"
+SKU_HISTORY = "sku_history"
 CUSTOMER_UNRESOLVED = "customer_unresolved"
 QUANTITY_BELOW_MOQ = "quantity_below_moq"
 QUANTITY_ABOVE_MAX = "quantity_above_max"
@@ -53,6 +55,7 @@ WEIGHTS.update(
         SKU_UNRESOLVED: 10.0,
         CUSTOMER_UNRESOLVED: 10.0,
         SKU_FUZZY: 4.0,
+        SKU_HISTORY: 4.0,
         QUANTITY_BELOW_MOQ: 4.0,
         QUANTITY_ABOVE_MAX: 4.0,
         UNIT_MISMATCH: 4.0,
@@ -62,6 +65,7 @@ RESOLUTION_CODES = frozenset(
     {
         SKU_UNRESOLVED,
         SKU_FUZZY,
+        SKU_HISTORY,
         CUSTOMER_UNRESOLVED,
         QUANTITY_BELOW_MOQ,
         QUANTITY_ABOVE_MAX,
@@ -91,7 +95,8 @@ def _line_checks(i: int, line: dict, product: MasterProduct | None, method: str)
     path = f"line_items.{i}"
     if product is None:
         return [check(SKU_UNRESOLVED, path)]
-    found = [check(SKU_FUZZY, path)] if method == "fuzzy" else []
+    guessed = {"fuzzy": SKU_FUZZY, "history": SKU_HISTORY}
+    found = [check(guessed[method], path)] if method in guessed else []
     quantity, unit = line.get("quantity"), line.get("unit_text")
     if isinstance(quantity, int):
         if product.moq is not None and quantity < product.moq:
@@ -126,6 +131,7 @@ def resolve_item(item: ReviewItem, master: MasterStore, own_domains: set[str]) -
             found.append(check(CUSTOMER_UNRESOLVED))
 
         lines = []
+        bought = master.bought(org_id, customer.code) if customer else set()
         order = apply_edits(item.extraction, item.edits)
         # a pick is for a line that exists: one left behind by a deleted line
         # would otherwise point at nothing, or at its neighbour
@@ -135,7 +141,11 @@ def resolve_item(item: ReviewItem, master: MasterStore, own_domains: set[str]) -
             picks = item.picks
         for i, line in enumerate(order["line_items"]):
             resolved = resolve_line(
-                line.get("product_text") or "", products, aliases, customer and customer.code
+                line.get("product_text") or "",
+                products,
+                aliases,
+                customer and customer.code,
+                bought,
             )
             pick = by_sku.get((picks.get("lines") or {}).get(str(i), ""))
             if pick is not None:
@@ -211,8 +221,9 @@ def approve_blockers(item: ReviewItem) -> list[str]:
 
 def learn_from_approval(item: ReviewItem, master: MasterStore, own: set[str]) -> None:
     """Remember what the reviewer chose: a picked SKU becomes this customer's
-    alias for that mention, and a picked customer learns the sender -- unless
-    the sender is the org itself."""
+    alias for that mention, every product on the order becomes something this
+    customer orders, and a picked customer learns the sender -- unless the
+    sender is the org itself."""
     from email.utils import parseaddr
 
     picks, resolution = item.picks or {}, item.resolution
@@ -222,6 +233,8 @@ def learn_from_approval(item: ReviewItem, master: MasterStore, own: set[str]) ->
         mention = order["line_items"][int(index)].get("product_text")
         if mention:
             master.learn_alias(item.org_id, mention, sku, customer, "review")
+    for line in resolution["lines"]:
+        master.learn_purchase(item.org_id, customer, line["sku"])
     address = parseaddr(item.sender or "")[1].lower()
     if picks.get("customer") and "@" in address and not is_own(address, own):
         master.learn_sender(item.org_id, address, customer)

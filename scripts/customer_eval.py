@@ -13,6 +13,10 @@ every figure on it can be recomputed from.
     uv run python scripts/customer_eval.py --org org-acme \\
         --history orders/ --truth erp_export.xlsx --baseline
 
+--purchases takes an older sales export (the year before, say): what each
+customer bought then decides between variants they do not tell apart now. It
+is learned from, never scored.
+
 Output goes to results/customer_eval/<org>/<run>/ (git-ignored: a prospect's
 emails and figures never belong in the repository). The email text and
 attachments are sent to the model provider; nothing else leaves the machine.
@@ -43,6 +47,7 @@ def main() -> None:
                         help="ref, po, customer, date, sku, quantity")  # fmt: skip
     parser.add_argument("--learn-until", type=date.fromisoformat, metavar="YYYY-MM-DD")
     parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--purchases", type=Path, help="an older sales export, .xlsx or .csv")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--purge", action="store_true")
     for flag in SAVING_FLAGS:
@@ -79,6 +84,9 @@ def main() -> None:
         learn_until=args.learn_until,
         baseline=args.baseline,
         saving_inputs=given if None not in given.values() else None,
+        purchase_rows=(
+            table_of(args.purchases.name, args.purchases.read_bytes()) if args.purchases else None
+        ),
     )
     counts, headline = result["counts"], result["scores"]["lines_right_share"]["value"]
     print(f"{counts['messages']} messages, {counts['paired']} paired, {counts['test']} scored")

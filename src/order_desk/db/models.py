@@ -98,6 +98,10 @@ class OrgSettingsRow(Base):
     mailbox_host: Mapped[str] = mapped_column(String(255), default="")
     mailbox_address: Mapped[str] = mapped_column(String(320), default="")
     mailbox_password_enc: Mapped[str] = mapped_column(Text, default="")
+    # the system approved orders are written into: its kind, the account id, the key
+    erp_kind: Mapped[str] = mapped_column(String(32), default="")
+    erp_account: Mapped[str] = mapped_column(String(255), default="")
+    erp_key_enc: Mapped[str] = mapped_column(Text, default="")
     # SHA-256 of the inbound webhook token; null while the webhook is off
     inbound_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     # the email domain this org claims for single sign-on; it routes users
@@ -207,6 +211,17 @@ class AliasRow(Base):
     uses: Mapped[int] = mapped_column(Integer)
 
 
+class PurchaseRow(Base):
+    """A product a customer has been keyed in for: what decides between
+    variants the customer did not tell apart."""
+
+    __tablename__ = "purchases"
+
+    org_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    customer_code: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sku: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
 class OrderRow(Base):
     """An approved order, as sent: what an export writes out."""
 
@@ -233,6 +248,13 @@ class OrderRow(Base):
     changed_after_export: Mapped[bool] = mapped_column(Boolean)
     # a later order amended it before it was ever exported
     superseded: Mapped[bool] = mapped_column(Boolean)
+    # the reference the org's own system gave it once it was written there,
+    # and why the last attempt to write it failed, if it did
+    erp_ref: Mapped[str | None] = mapped_column(String(64))
+    erp_error: Mapped[str | None] = mapped_column(Text)
+    # a send was started and neither confirmed nor refused: the order may be
+    # there, so it must not go out again by another road
+    erp_in_doubt: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class ExportBatchRow(Base):

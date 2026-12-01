@@ -2,25 +2,33 @@
 
 Deterministic, against the org's own master, never a model's guess. In order:
 a SKU code written in the mention; what this customer has called it before;
-what anyone in the org has called it; the exact product name; a close name.
-Anything weaker is left unresolved, with the nearest products offered for a
-person to pick from.
+what anyone in the org has called it; the exact product name; the one product
+that has every word the customer wrote. Several products that fit equally are
+never picked between, unless this customer has ordered exactly one of them
+before; otherwise the line is left for a person, with them offered first.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Set
 from dataclasses import dataclass, field
 from email.utils import parseaddr
+from functools import lru_cache
 
 from rapidfuzz import fuzz, process
+from rapidfuzz.distance import DamerauLevenshtein
 
 from order_desk.api.master import Alias, MasterCustomer, MasterProduct
 from order_desk.catalog import normalize
 
-FUZZY_THRESHOLD = 80.0
 CUSTOMER_FUZZY_THRESHOLD = 85.0
+LONG_WORD = 6  # "strech" is "stretch"; "back" is not "black"
 MAX_CANDIDATES = 5
+# said to whoever reads the order, not about the product
+COURTESY = frozenset({"pls", "plz", "please", "thanks", "thx"})
+_SPEC = re.compile(r"(\d+(?:\.\d+)?)([a-z]*\d?)")  # 16mm2, 4.0mm, 100m, 20
+_UNITS = frozenset({"mm", "cm", "m", "w", "kw", "a", "ma", "v", "k", "kg", "g", "l", "ml"})
 
 
 @dataclass(frozen=True)
@@ -34,7 +42,7 @@ class Candidate:
 class LineResolution:
     sku: str | None
     name: str | None
-    method: str  # "code" | "alias" | "name" | "fuzzy" | "pick" | "unresolved"
+    method: str  # "code" | "alias" | "name" | "fuzzy" | "history" | "pick" | "unresolved"
     score: float
     candidates: list[Candidate] = field(default_factory=list)
 
@@ -46,21 +54,72 @@ class CustomerResolution:
     method: str  # "sender" | "domain" | "name" | "fuzzy_name" | "pick"
 
 
-def _candidates(
-    mention: str, products: list[MasterProduct], aliases: list[Alias]
-) -> list[Candidate]:
-    """The nearest products, by name or by anything the org has called them:
-    each product scored by its closest wording, best first."""
+@lru_cache(maxsize=65536)  # a master's names are split once, not once per order line
+def _words(text: str) -> tuple[str, ...]:
+    """A wording as its words: courtesies dropped, and a number joined to the
+    unit written after it ("100 m" is "100m")."""
+    raw = [w.strip(".,;:()") for w in normalize(text).split()]
+    raw = [w for w in raw if w and w not in COURTESY]
+    words: list[str] = []
+    for word in raw:
+        if words and word in _UNITS and words[-1].replace(".", "", 1).isdigit():
+            words[-1] += word
+        else:
+            words.append(word)
+    return tuple(words)
+
+
+@lru_cache(maxsize=65536)
+def _same_word(written: str, word: str) -> bool:
+    """Is the word the customer wrote this word of the product's? A size or
+    rating must agree exactly, unit and all: 4mm is 4.0mm, but 16A is never
+    20A and a bare 20 is neither 20mm nor 20m. A plain word may be a plural,
+    have two neighbouring letters swapped, or -- in a word long enough that
+    it cannot be mistaken for another -- one letter missing or doubled. One
+    letter changed for another is another word ("cable", "table")."""
+    if written == word:
+        return True
+    a, b = _SPEC.fullmatch(written), _SPEC.fullmatch(word)
+    if a and b:
+        return float(a[1]) == float(b[1]) and a[2] == b[2]
+    if not (written.isalpha() and word.isalpha()):
+        return False
+    short, long = sorted((written, word), key=len)
+    if len(short) >= 3 and long in (short + "s", short + "es"):
+        return True
+    if len(short) < 4 or DamerauLevenshtein.distance(written, word) != 1:
+        return False
+    if len(written) == len(word):
+        return sorted(written) == sorted(word)
+    return len(short) >= LONG_WORD
+
+
+def _ranked(
+    mention: str, products: list[MasterProduct], aliases: list[Alias], bought: Set[str]
+) -> list[tuple[bool, Candidate]]:
+    """Every product, the ones that explain most of the mention first: by how
+    many of the customer's words its name (or anything the org has called it)
+    has, then what this customer has ordered before, then by likeness. The
+    flag says the product has every one of the words."""
     by_sku = {p.sku: p for p in products}
     wordings = [(normalize(p.name), p.sku) for p in products]
     wordings += [(a.mention, a.sku) for a in aliases if a.sku in by_sku]  # already scoped
-    norm = normalize(mention)
-    best: dict[str, float] = {}
+    written = _words(mention)
+    norm = " ".join(written)
+    best: dict[str, tuple[int, float]] = {}
     for wording, sku in wordings:
-        score = float(fuzz.token_sort_ratio(norm, wording))
-        best[sku] = max(score, best.get(sku, 0.0))
-    ranked = sorted(best.items(), key=lambda entry: (-entry[1], entry[0]))[:MAX_CANDIDATES]
-    return [Candidate(sku, by_sku[sku].name, score) for sku, score in ranked]
+        theirs = _words(wording)
+        found = sum(1 for w in written if any(_same_word(w, t) for t in theirs))
+        fit = (found, float(fuzz.token_sort_ratio(norm, wording)))
+        best[sku] = max(fit, best.get(sku, (0, 0.0)))
+    ranked = sorted(
+        best.items(),
+        key=lambda entry: (-entry[1][0], entry[0] not in bought, -entry[1][1], entry[0]),
+    )
+    return [
+        (bool(written) and found == len(written), Candidate(sku, by_sku[sku].name, score))
+        for sku, (found, score) in ranked
+    ]
 
 
 def _code_in(mention: str, products: list[MasterProduct]) -> MasterProduct | None:
@@ -81,11 +140,14 @@ def resolve_line(
     products: list[MasterProduct],
     aliases: list[Alias],
     customer_code: str | None,
+    bought: Set[str] = frozenset(),
 ) -> LineResolution:
+    """`bought` is every SKU this customer has ordered before."""
     # only what this customer, or the org as a whole, has called a product:
     # another customer's shorthand must not decide this customer's match
     aliases = [a for a in aliases if a.customer_code in (None, customer_code)]
-    candidates = _candidates(mention, products, aliases)
+    ranked = _ranked(mention, products, aliases, bought)
+    candidates = [candidate for _, candidate in ranked[:MAX_CANDIDATES]]
     by_sku = {p.sku: p for p in products}
 
     def hit(product: MasterProduct, method: str, score: float = 100.0) -> LineResolution:
@@ -103,8 +165,12 @@ def resolve_line(
     named = next((p for p in products if normalize(p.name) == norm), None)
     if named is not None:
         return hit(named, "name")
-    if candidates and candidates[0].score >= FUZZY_THRESHOLD:
-        return hit(by_sku[candidates[0].sku], "fuzzy", candidates[0].score)
+    fitting = [candidate for fits, candidate in ranked if fits]
+    if len(fitting) == 1:
+        return hit(by_sku[fitting[0].sku], "fuzzy", fitting[0].score)
+    usual = [candidate for candidate in fitting if candidate.sku in bought]
+    if len(usual) == 1:
+        return hit(by_sku[usual[0].sku], "history", usual[0].score)
     return LineResolution(None, None, "unresolved", 0.0, candidates)
 
 

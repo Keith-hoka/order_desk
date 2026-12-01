@@ -5,12 +5,13 @@ from cryptography.fernet import InvalidToken
 from db_backends import fresh_engine, sql_urls
 from sqlalchemy import text
 
-from order_desk.api.org_settings import EMPTY_MAILBOX, InMemoryOrgSettings
+from order_desk.api.org_settings import EMPTY_ERP, EMPTY_MAILBOX, InMemoryOrgSettings
 from order_desk.db.crypto import SecretBox
 from order_desk.db.org_settings import SqlOrgSettings
 
 WEBHOOK = "https://hooks.slack.com/services/T0AAA/B0BBB/topsecretpart"
 PASSWORD = "app-password-topsecret"
+ERP_KEY = "erp-api-key-topsecret"
 
 
 def test_secret_box_round_trips() -> None:
@@ -173,3 +174,29 @@ def test_a_secret_sealed_under_another_key_reads_as_unset(url: str) -> None:
 
     assert new.get_webhook("org-a") == ""
     assert new.get_mailbox("org-a")["password"] == ""
+
+
+@pytest.mark.parametrize("make", ALL)
+def test_the_erp_connection_round_trips_and_clears(make) -> None:
+    settings = make()
+    assert settings.get_erp("org-a") == EMPTY_ERP
+    settings.set_erp("org-a", "unleashed", "api-id-123", ERP_KEY)
+    assert settings.get_erp("org-a") == {
+        "kind": "unleashed",
+        "account": "api-id-123",
+        "key": ERP_KEY,
+    }
+    assert settings.get_erp("org-b") == EMPTY_ERP
+    settings.set_erp("org-a", "", "", "")
+    assert settings.get_erp("org-a") == EMPTY_ERP
+
+
+@pytest.mark.parametrize("url", sql_urls())
+def test_the_erp_key_is_not_stored_in_plaintext(url: str) -> None:
+    engine = fresh_engine(url)
+    settings = SqlOrgSettings(engine, SecretBox("test key"))
+    settings.set_erp("org-a", "unleashed", "api-id-123", ERP_KEY)
+    with engine.connect() as conn:
+        stored = str(conn.execute(text("SELECT * FROM org_settings")).fetchall())
+    assert "topsecret" not in stored
+    assert "api-id-123" in stored  # the id is not the secret

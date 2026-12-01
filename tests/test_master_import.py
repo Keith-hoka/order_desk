@@ -164,3 +164,28 @@ def test_a_code_that_appears_twice_is_reported_not_silently_overwritten() -> Non
 
     assert [(p.sku, p.name) for p in products] == [("A-1", "First"), ("B-1", "Other")]
     assert rejected == [{"row": 3, "reason": "product code A-1 appears more than once"}]
+
+
+def test_past_sales_lines_teach_what_each_customer_orders() -> None:
+    from order_desk.api.master import InMemoryMasterStore, MasterCustomer
+    from order_desk.api.master_import import parse_purchases, teach_purchases
+
+    rows = [
+        ["Invoice No", "Customer", "Date", "Item Code", "Qty"],
+        ["INV-1", "Acme Electrical", "2026-03-01", "LED-60", "10"],
+        ["INV-2", "c002", "2026-03-02", "BRK-20", "5"],
+        ["INV-3", "Somebody Else", "2026-03-03", "BRK-20", "5"],
+        ["INV-4", "Acme Electrical", "2026-03-04", "", "5"],
+    ]
+    store = InMemoryMasterStore()
+    store.upsert_customers(
+        "org-a", [MasterCustomer("C001", "Acme Electrical"), MasterCustomer("C002", "Harbour")]
+    )
+
+    purchases, rejected = parse_purchases(rows)
+    taught, unknown = teach_purchases(store, "org-a", purchases)
+
+    assert rejected == [{"row": 5, "reason": "no item code"}]
+    assert (taught, unknown) == (2, ["Somebody Else"])
+    assert store.bought("org-a", "C001") == {"LED-60"}
+    assert store.bought("org-a", "C002") == {"BRK-20"}

@@ -67,6 +67,14 @@ class MasterStore(Protocol):
         ...
 
     def aliases(self, org_id: str) -> list[Alias]: ...
+    def learn_purchase(self, org_id: str, customer_code: str, sku: str) -> None:
+        """Remember that this customer was keyed in for this product."""
+        ...
+
+    def bought(self, org_id: str, customer_code: str) -> set[str]:
+        """Every SKU the customer has ordered before."""
+        ...
+
     def delete_alias(self, org_id: str, mention: str, customer_code: str | None) -> None: ...
     def purge(self, org_id: str) -> None: ...
 
@@ -104,6 +112,7 @@ class InMemoryMasterStore:
         self._products: dict[tuple[str, str], MasterProduct] = {}
         self._customers: dict[tuple[str, str], MasterCustomer] = {}
         self._aliases: dict[tuple[str, str | None, str], Alias] = {}
+        self._purchases: set[tuple[str, str, str]] = set()
 
     def upsert_products(self, org_id: str, products: list[MasterProduct]) -> None:
         for product in products:
@@ -162,6 +171,12 @@ class InMemoryMasterStore:
         found = [a for (org, _, _), a in self._aliases.items() if org == org_id]
         return sorted(found, key=lambda a: (a.mention, a.customer_code or ""))
 
+    def learn_purchase(self, org_id: str, customer_code: str, sku: str) -> None:
+        self._purchases.add((org_id, customer_code, sku))
+
+    def bought(self, org_id: str, customer_code: str) -> set[str]:
+        return {sku for org, code, sku in self._purchases if (org, code) == (org_id, customer_code)}
+
     def delete_alias(self, org_id: str, mention: str, customer_code: str | None) -> None:
         self._aliases.pop((org_id, customer_code, normalize(mention)), None)
 
@@ -169,3 +184,4 @@ class InMemoryMasterStore:
         for table in (self._products, self._customers, self._aliases):
             for key in [k for k in table if k[0] == org_id]:
                 del table[key]
+        self._purchases = {p for p in self._purchases if p[0] != org_id}

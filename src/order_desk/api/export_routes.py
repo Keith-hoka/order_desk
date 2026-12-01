@@ -3,6 +3,10 @@
 Admin only. An export takes every waiting order into a batch and marks them
 exported, so nothing goes out twice; a batch can be downloaded again and is
 the same file each time. Orders are kept in the database, so this needs one.
+
+An org connected to its own system (Phase 14) has its approved orders written
+there instead: they are listed here as sent, with the reference they got, and
+one that was refused waits here with the reason and can be sent again.
 """
 
 from __future__ import annotations
@@ -11,8 +15,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from order_desk.api.auth import Principal
+from order_desk.api.job_routes import job_out
+from order_desk.api.review_models import JobOut
 from order_desk.api.scopes import require_scope
 from order_desk.api.tenancy import DEMO_ORG_ID
+from order_desk.erp.base import KINDS
 from order_desk.export.profiles import load_profiles, render_csv
 
 export_router = APIRouter(prefix="/export")
@@ -48,12 +55,36 @@ def export_state(request: Request, principal: Principal | None = Depends(admin_o
          "source_url": p["source_url"], "read_on": p["read_on"]}
         for name, p in load_profiles().items()
     ]  # fmt: skip
+    kind = request.app.state.org_settings.get_erp(org_id)["kind"]
     return {
         "profiles": profiles,
         "waiting": orders.waiting(org_id),
         "changed": orders.changed(org_id),
         "batches": orders.batches(org_id),
+        "sent": orders.sent(org_id),
+        # the system approved orders are written into, when the org has one
+        "erp": KINDS.get(kind, kind) if kind else None,
     }
+
+
+@export_router.post("/orders/{order_id}/send", response_model=JobOut, status_code=202)
+def send_order(
+    order_id: str, request: Request, principal: Principal | None = Depends(admin_only)
+) -> JobOut:
+    """Queue writing one waiting order into the org's own system again."""
+    orders, org_id = _orders(request), _org(principal)
+    order = orders.get(org_id, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="no such order")
+    if not order["sendable"]:
+        raise HTTPException(status_code=409, detail="this order has already gone out")
+    state = request.app.state
+    if state.erp_connector(state.org_settings.get_erp(org_id)) is None:
+        raise HTTPException(status_code=409, detail="no ERP connection is set up")
+    job = state.jobs.enqueue(
+        org_id, "push_order", {"order_id": order_id, "actor": _actor(principal)}
+    )
+    return job_out(job)
 
 
 @export_router.post("/batches", status_code=201)

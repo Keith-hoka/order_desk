@@ -719,6 +719,16 @@ def set_picks(
     return _to_out(item)
 
 
+def _queue_erp_send(request: Request, org_id: str, order_id: str | None, actor: str) -> None:
+    """An org connected to its own system gets the approved order written
+    there by a job; one that is not simply waits for an export."""
+    state = request.app.state
+    if order_id is None or getattr(state, "orders", None) is None:
+        return
+    if state.org_settings.get_erp(org_id)["kind"]:
+        state.jobs.enqueue(org_id, "push_order", {"order_id": order_id, "actor": actor})
+
+
 @review_router.post("/{item_id}/review", response_model=ReviewItemOut)
 def submit_review(
     item_id: str,
@@ -839,6 +849,7 @@ def submit_review(
             # IS in the ERP; report it live but keep the original on record
             if fr.submitted or not prior_submitted:
                 store.record_fulfillment(item.id, recorded)
+            _queue_erp_send(request, item.org_id, fr.order_id, _actor(principal))
             out.fulfillment = FulfillmentOut(**recorded)
             learned = True
         except Exception as exc:  # fulfillment failure must not fail the approval

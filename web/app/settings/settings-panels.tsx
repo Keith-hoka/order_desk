@@ -8,11 +8,15 @@ import {
   rotateInboundTokenAction,
   saveSsoDomainAction,
   verifySsoDomainAction,
+  saveErpAction,
   saveMailboxAction,
   saveSlackWebhookAction,
+  syncErpAction,
+  testErpAction,
 } from "../actions";
 import type {
   AliasInfo,
+  ErpConnection,
   ImportResult,
   InboundTokenStatus,
   MailboxSetting,
@@ -130,6 +134,120 @@ function MailboxPanel({ mailbox, isAdmin }: { mailbox: MailboxSetting; isAdmin: 
 }
 
 /** The org's Slack webhook: approvals notify this channel. */
+const BUTTON =
+  "rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-soft transition enabled:hover:border-ink-faint disabled:opacity-40";
+const INPUT =
+  "min-w-0 flex-1 rounded border border-line px-2 py-1.5 text-sm text-ink outline-none focus:border-ship";
+
+/** The org's own order system. Once connected, approved orders are written
+ *  into it as drafts, and its products and customers can be brought in. */
+function ErpPanel({ erp, isAdmin }: { erp: ErpConnection; isAdmin: boolean }) {
+  const [account, setAccount] = useState("");
+  const [key, setKey] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  function save(kind: string, a: string, k: string) {
+    setNote(null);
+    startTransition(async () => {
+      const result = await saveErpAction(kind, a, k);
+      if ("error" in result) {
+        setNote({ ok: false, text: result.error });
+        return;
+      }
+      setAccount("");
+      setKey("");
+      router.refresh();
+    });
+  }
+
+  function test() {
+    setNote(null);
+    startTransition(async () => {
+      const result = await testErpAction();
+      setNote({ ok: result.ok, text: result.detail });
+    });
+  }
+
+  function sync() {
+    setNote(null);
+    startTransition(async () => {
+      const result = await syncErpAction();
+      setNote(
+        "error" in result
+          ? { ok: false, text: result.error }
+          : { ok: true, text: "Sync queued — products and customers arrive in a moment" }
+      );
+    });
+  }
+
+  return (
+    <section className="rounded-lg border border-line bg-surface p-4">
+      <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
+        Order system — approved orders are written straight into it
+      </p>
+      <p className="mb-3 text-xs text-ink-soft">
+        {erp.configured ? (
+          <>
+            <ConfiguredBadge />
+            {erp.name} · API id <span className="font-mono">{erp.account}</span>. Orders arrive
+            there as Parked drafts at {erp.name}&apos;s own prices; your staff place them.
+          </>
+        ) : (
+          "not connected — approved orders wait on the Export page for a CSV download"
+        )}
+      </p>
+      {isAdmin ? (
+        erp.configured ? (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={test} disabled={pending} className={BUTTON}>
+              Test connection
+            </button>
+            <button onClick={sync} disabled={pending} className={BUTTON}>
+              Bring in products and customers
+            </button>
+            <button onClick={() => save("", "", "")} disabled={pending} className={BUTTON}>
+              Disconnect
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-ink">Unleashed</span>
+            <input
+              value={account}
+              onChange={(e) => setAccount(e.target.value)}
+              placeholder="API id"
+              autoComplete="off"
+              className={INPUT}
+            />
+            <input
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="API key"
+              type="password"
+              autoComplete="off"
+              className={INPUT}
+            />
+            <button
+              onClick={() => save("unleashed", account, key)}
+              disabled={pending || !account.trim() || !key.trim()}
+              className={BUTTON}
+            >
+              {pending ? "Saving…" : "Connect"}
+            </button>
+          </div>
+        )
+      ) : (
+        <p className="text-[11px] text-ink-faint">an org admin can change this</p>
+      )}
+      {note && (
+        <p className={`mt-2 text-xs ${note.ok ? "text-sage" : "text-brick"}`}>{note.text}</p>
+      )}
+    </section>
+  );
+}
+
 function SlackPanel({ webhook, isAdmin }: { webhook: WebhookSetting; isAdmin: boolean }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -512,8 +630,10 @@ export function SettingsPanels({
   inbound,
   ssoDomain,
   aliases,
+  erp,
   isAdmin,
 }: {
+  erp: ErpConnection;
   mailbox: MailboxSetting;
   webhook: WebhookSetting;
   inbound: InboundTokenStatus;
@@ -524,6 +644,7 @@ export function SettingsPanels({
   return (
     <div className="flex flex-col gap-6">
       {isAdmin && <MasterPanel aliases={aliases} />}
+      <ErpPanel erp={erp} isAdmin={isAdmin} />
       <MailboxPanel mailbox={mailbox} isAdmin={isAdmin} />
       <InboundPanel inbound={inbound} isAdmin={isAdmin} />
       <SlackPanel webhook={webhook} isAdmin={isAdmin} />

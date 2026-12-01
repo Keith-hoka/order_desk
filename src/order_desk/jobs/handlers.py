@@ -3,19 +3,24 @@
 Handlers read their collaborators from `state` (the app's state in the API)
 when they run, and are safe to run twice: an extraction's item id comes from
 its job, so a job repeated after a crash finds its item instead of making a
-second one, and a mailbox pull only queues messages not received before.
+second one, a mailbox pull only queues messages not received before, and an
+order already written into the org's own system is not written again.
 """
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import replace
+
 from order_desk.api.tenancy import DEMO_ORG_ID
+from order_desk.erp.base import ErpRejected
 from order_desk.extract_api.client import Example
 from order_desk.extract_api.prompt import message_text
 from order_desk.flywheel.corrections import apply_edits
 from order_desk.ingest.attachments import attachments_of, documents_of
 from order_desk.ingest.source import ImapSource
 from order_desk.ingest.standardize import message_key, standardize_email
-from order_desk.jobs.queue import Job
+from order_desk.jobs.queue import Job, PermanentFailure
 from order_desk.jobs.worker import Handler
 from order_desk.review.checks import ATTACHMENTS_NOT_READ, check, document_record, priority_of
 from order_desk.review.priority import ReviewStatus
@@ -148,4 +153,74 @@ def build_handlers(state) -> dict[str, Handler]:
         )
         return result
 
-    return {"extract_email": extract_email, "pull_mailbox": pull_mailbox}
+    def connector(org_id: str):
+        found = state.erp_connector(state.org_settings.get_erp(org_id))
+        if found is None:
+            raise PermanentFailure("no ERP connection is set up")
+        return found
+
+    def push_order(job: Job) -> dict:
+        """Write one approved order into the org's own system, once. The
+        reason a try failed stays on the order, where the export page shows
+        it, until a later try succeeds."""
+        order = state.orders.get(job.org_id, job.payload["order_id"])
+        if order is None or order["erp_ref"]:
+            return {"skipped": "already sent" if order else "no such order"}
+        erp = connector(job.org_id)
+        if not state.orders.start_send(order["order_id"]):
+            return {"skipped": "no longer the order to send"}
+        try:
+            erp_ref = erp.create_order(order)
+        except ErpRejected as exc:
+            state.orders.mark_failed(order["order_id"], str(exc), refused=True)
+            raise PermanentFailure(str(exc)) from exc
+        except Exception as exc:
+            state.orders.mark_failed(order["order_id"], f"{type(exc).__name__}: {exc}")
+            raise
+        state.orders.mark_sent(order["order_id"], erp_ref)
+        state.audit.record(
+            job.org_id, job.payload["actor"], "order.sent_to_erp", order["order_id"],
+            {"erp_ref": erp_ref},
+        )  # fmt: skip
+        return {"erp_ref": erp_ref}
+
+    def sync_master(job: Job) -> dict:
+        """Bring the org's products and customers in from its own system.
+        A product no longer there stops matching; a sender address learned
+        from an approval is kept beside the ones the system lists."""
+        erp, master = connector(job.org_id), state.master
+        try:
+            products, customers = erp.products(), erp.customers()
+        except ErpRejected as exc:
+            raise PermanentFailure(str(exc)) from exc
+        if not products:  # an empty or wrong account must not switch the catalogue off
+            raise PermanentFailure("the system returned no products: nothing was changed")
+        kept = []
+        for product in products:  # limits set by hand outlive a sync that knows none
+            old = master.get_product(job.org_id, product.sku)
+            moq = product.moq if product.moq is not None or old is None else old.moq
+            kept.append(replace(product, moq=moq, max_qty=old.max_qty if old else None))
+        master.upsert_products(job.org_id, kept)
+        gone = master.deactivate_missing(job.org_id, {p.sku for p in products})
+        # an address on several customers (a group's accounts mailbox) says
+        # nothing about which of them is ordering
+        counts = Counter(address for customer in customers for address in customer.senders)
+        merged = []
+        for customer in customers:
+            known = master.get_customer(job.org_id, customer.code)
+            own = [address for address in customer.senders if counts[address] == 1]
+            senders = dict.fromkeys((*own, *(known.senders if known else ())))
+            merged.append(replace(customer, senders=tuple(senders)))
+        master.upsert_customers(job.org_id, merged)
+        result = {"products": len(products), "customers": len(customers), "deactivated": gone}
+        state.audit.record(
+            job.org_id, job.payload["actor"], "master.synced_from_erp", detail=result
+        )
+        return result
+
+    return {
+        "extract_email": extract_email,
+        "pull_mailbox": pull_mailbox,
+        "push_order": push_order,
+        "sync_master": sync_master,
+    }

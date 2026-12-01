@@ -126,6 +126,7 @@ def test_an_order_is_scored_line_by_line() -> None:
     assert row == {
         "erp_lines": 3,
         "extracted_lines": 3,
+        "filled_lines": 2,
         "lines_right": 1,
         "skus_right": 2,
         "fully_correct": False,
@@ -142,12 +143,12 @@ def test_a_perfect_order_is_fully_correct_whatever_the_line_order() -> None:
 
 def test_the_summary_is_recomputable_from_the_order_rows() -> None:
     rows = [
-        {"erp_lines": 2, "extracted_lines": 2, "lines_right": 2, "skus_right": 2,
-         "fully_correct": True, "clean": True},
-        {"erp_lines": 3, "extracted_lines": 2, "lines_right": 1, "skus_right": 2,
-         "fully_correct": False, "clean": False},
-        {"erp_lines": 1, "extracted_lines": 1, "lines_right": 0, "skus_right": 0,
-         "fully_correct": False, "clean": True},
+        {"erp_lines": 2, "extracted_lines": 2, "filled_lines": 2, "lines_right": 2,
+         "skus_right": 2, "fully_correct": True, "clean": True},
+        {"erp_lines": 3, "extracted_lines": 2, "filled_lines": 2, "lines_right": 1,
+         "skus_right": 2, "fully_correct": False, "clean": False},
+        {"erp_lines": 1, "extracted_lines": 1, "filled_lines": 0, "lines_right": 0,
+         "skus_right": 0, "fully_correct": False, "clean": True},
     ]  # fmt: skip
 
     s = summarise(rows)
@@ -156,6 +157,8 @@ def test_the_summary_is_recomputable_from_the_order_rows() -> None:
     assert s["lines_right_share"]["value"] == 3 / 6  # the headline
     assert s["orders_fully_correct_share"]["value"] == 1 / 3
     assert s["line_precision"]["value"] == 3 / 5
+    assert s["filled_right_share"]["value"] == 3 / 4  # of what the system filled in
+    assert s["left_share"]["value"] == 1 / 5  # left for a person to pick
     assert s["sku_accuracy"]["value"] == 4 / 6
     assert s["quantity_accuracy"]["value"] == 3 / 4
     assert s["clean_orders_correct_share"]["value"] == 1 / 2
@@ -170,3 +173,66 @@ def test_an_empty_test_set_has_no_figures() -> None:
 
     assert s["orders"] == 0
     assert s["lines_right_share"] == {"value": None, "ci": None}
+
+
+def test_an_order_with_no_product_matched_still_pairs_by_its_quantities() -> None:
+    """Pairing must not depend on what is being measured: an order the system
+    could not match a single product on is the one most worth scoring."""
+    e = [ext("E1", [(None, 12), (None, 3)], day=4)]
+    t = [
+        truth("SO-1", [("BRK-20", 12), ("CAB-25", 3)], day=3),
+        truth("SO-2", [("LED-12", 5)], day=4),
+    ]
+
+    pairs, lone_e, _ = pair_orders(e, t)
+
+    assert [(p[0].item_id, p[1].ref) for p in pairs] == [("E1", "SO-1")]
+    assert lone_e == []
+
+
+def test_one_quantity_in_common_out_of_four_lines_is_not_the_same_order() -> None:
+    e = [ext("E1", [(None, 12), (None, 3), (None, 7), (None, 9)])]
+    t = [truth("SO-1", [("BRK-20", 12), ("CAB-25", 50), ("LED-12", 60), ("TAPE", 70)])]
+
+    assert pair_orders(e, t)[0] == []
+
+
+def test_a_po_reference_is_the_same_with_or_without_its_prefix() -> None:
+    e = [ext("E1", [("BRK-20", 12)], po="4471")]
+    t = [truth("SO-1", [("LED-12", 1)], po="PO 4471", day=9)]
+
+    pairs, _, _ = pair_orders(e, t)
+
+    assert [(p[0].item_id, p[1].ref) for p in pairs] == [("E1", "SO-1")]
+
+
+def test_the_same_po_number_from_another_customer_is_another_order() -> None:
+    e = [ext("E1", [("BRK-20", 12)], po="1001")]
+    t = [truth("SO-1", [("LED-12", 1)], po="1001", customer="Harbour Sparks")]
+
+    assert pair_orders(e, t)[0] == []
+
+
+def test_an_order_already_paired_no_longer_competes_for_another() -> None:
+    """A customer who orders the same product every day: yesterday's order,
+    once paired, must not stand between today's order and its own."""
+    e = [ext("E1", [("BRK-20", 5)]), ext("E2", [(None, 8)], day=4)]
+    t = [truth("SO-1", [("BRK-20", 5)]), truth("SO-2", [("BRK-20", 8)], day=4)]
+
+    pairs, lone_e, lone_t = pair_orders(e, t)
+
+    assert sorted((p[0].item_id, p[1].ref) for p in pairs) == [("E1", "SO-1"), ("E2", "SO-2")]
+    assert (lone_e, lone_t) == ([], [])
+
+
+def test_a_po_every_order_carries_does_not_keep_them_from_pairing() -> None:
+    """ "STOCK" on every order names none of them: they pair by their lines."""
+    e = [ext("E1", [("BRK-20", 5)], po="STOCK"), ext("E2", [("LED-12", 8)], po="STOCK", day=4)]
+    t = [
+        truth("SO-1", [("BRK-20", 5)], po="STOCK"),
+        truth("SO-2", [("LED-12", 8)], po="STOCK", day=4),
+    ]
+
+    pairs, _, _ = pair_orders(e, t)
+
+    assert sorted((p[0].item_id, p[1].ref) for p in pairs) == [("E1", "SO-1"), ("E2", "SO-2")]

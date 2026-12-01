@@ -50,6 +50,7 @@ target-version = "py312"
 "src/order_desk/api/auth_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 "src/order_desk/api/job_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 "src/order_desk/api/export_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"src/order_desk/api/erp_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 "scripts/build_demo_electrical.py" = ["E501"]  # a data generator: long literal rows
 
 [tool.ruff.lint]

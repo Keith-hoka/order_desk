@@ -94,10 +94,12 @@ def test_an_unknown_sender_and_name_is_no_customer() -> None:
 
 def test_a_wording_close_to_a_known_alias_is_a_fuzzy_match() -> None:
     """What the org has called a product before counts like its name does."""
-    line = resolve_line("t&e 2.5 mm", PRODUCTS, ALIASES, None)
+    line = resolve_line("the usual breaker", PRODUCTS, ALIASES, None)
 
-    assert (line.sku, line.method) == ("CAB-25", "fuzzy")
-    assert line.candidates[0].sku == "CAB-25"
+    assert (line.sku, line.method) == ("BRK-20", "fuzzy")
+    assert line.candidates[0].sku == "BRK-20"
+    # a size written another way than the alias has it is not the alias
+    assert resolve_line("t&e 2.5 mm", PRODUCTS, ALIASES, None).sku is None
     assert len({c.sku for c in line.candidates}) == len(line.candidates)
 
 
@@ -132,3 +134,123 @@ def test_a_customer_on_a_public_mail_domain_is_matched_by_their_address() -> Non
 
     assert resolve_customer("buyer@gmail.com", None, [buyer], own).code == "C003"
     assert resolve_customer("sales.wholesaler@gmail.com", None, [buyer], own) is None
+
+
+VARIANTS = [
+    MasterProduct("LED-B600-30", "LED batten 600mm 20W 3000K", "each"),
+    MasterProduct("LED-B600-40", "LED batten 600mm 20W 4000K", "each"),
+    MasterProduct("LED-B600-60", "LED batten 600mm 20W 6000K", "each"),
+    MasterProduct("SOL-6-30", "6mm solar DC cable twin 30m", "roll"),
+    MasterProduct("SOL-6-50", "6mm solar DC cable twin 50m", "roll"),
+    MasterProduct("SOL-6-100", "6mm solar DC cable twin 100m", "roll"),
+    MasterProduct("TPS-25-100", "2.5mm twin and earth cable 100m", "roll"),
+    MasterProduct("TPS-4-100", "4.0mm twin and earth cable 100m", "roll"),
+    MasterProduct("LUG-6", "6mm2 copper cable lug bag of 10", "bag"),
+    MasterProduct("LUG-16", "16mm2 copper cable lug bag of 10", "bag"),
+]
+
+
+def test_a_shortened_name_matches_when_one_product_alone_has_every_word() -> None:
+    line = resolve_line("4.0mm twin and earth", VARIANTS, [], None)
+
+    assert (line.sku, line.method) == ("TPS-4-100", "fuzzy")
+
+
+def test_a_courtesy_word_is_not_part_of_the_product() -> None:
+    line = resolve_line("16mm2 copper cable lug pls", VARIANTS, [], None)
+
+    assert (line.sku, line.method) == ("LUG-16", "fuzzy")
+
+
+def test_variants_that_fit_equally_are_left_for_a_person_not_picked_between() -> None:
+    """The customer did not say which colour temperature: all three fit, and
+    taking the first would key in a wrong order one time in three."""
+    line = resolve_line("LED batten 600mm 20W", VARIANTS, [], None)
+
+    assert (line.sku, line.method) == (None, "unresolved")
+    assert {c.sku for c in line.candidates[:3]} == {"LED-B600-30", "LED-B600-40", "LED-B600-60"}
+
+
+def test_variants_with_names_of_different_lengths_fit_equally_too() -> None:
+    line = resolve_line("6mm solar DC cable", VARIANTS, [], None)
+
+    assert line.sku is None
+    assert {c.sku for c in line.candidates[:3]} == {"SOL-6-30", "SOL-6-50", "SOL-6-100"}
+
+
+def test_a_word_no_product_has_leaves_the_line_open_with_the_family_first() -> None:
+    line = resolve_line("600mm 20W 灯", VARIANTS, [], None)
+
+    assert line.sku is None
+    assert {c.sku for c in line.candidates[:3]} == {"LED-B600-30", "LED-B600-40", "LED-B600-60"}
+
+
+def test_a_product_of_another_rating_is_not_a_close_name() -> None:
+    """16A is not in the list. The 20A breaker's name is nine-tenths the same
+    words, and keying it in would send the wrong part."""
+    line = resolve_line("16A single pole breaker", PRODUCTS, [], None)
+
+    assert line.sku is None
+    assert line.candidates[0].sku in ("BRK-20", "BRK-32")
+
+
+def test_a_size_written_another_way_is_the_same_size() -> None:
+    assert resolve_line("4mm twin and earth cable", VARIANTS, [], None).sku == "TPS-4-100"
+    assert resolve_line("twin and earth 2.5 mm 100 m", VARIANTS, [], None).sku == "TPS-25-100"
+
+
+def test_what_the_customer_ordered_before_decides_between_equal_variants() -> None:
+    bought = {"LED-B600-40", "TPS-4-100"}
+
+    line = resolve_line("LED batten 600mm 20W", VARIANTS, [], "C001", bought)
+
+    assert (line.sku, line.method) == ("LED-B600-40", "history")
+
+
+def test_two_variants_ordered_before_are_still_a_tie() -> None:
+    bought = {"LED-B600-40", "LED-B600-60"}
+
+    line = resolve_line("LED batten 600mm 20W", VARIANTS, [], "C001", bought)
+
+    assert (line.sku, line.method) == (None, "unresolved")
+    assert {c.sku for c in line.candidates[:2]} == bought
+
+
+def test_history_puts_a_product_first_but_never_decides_a_line_with_an_unknown_word() -> None:
+    line = resolve_line("600mm 20W 灯", VARIANTS, [], "C001", {"LED-B600-60"})
+
+    assert line.sku is None
+    assert line.candidates[0].sku == "LED-B600-60"
+
+
+def test_two_neighbouring_letters_swapped_is_a_typo_but_a_changed_letter_is_another_word() -> None:
+    assert resolve_line("16mm2 copper cabel lug", VARIANTS, [], None).sku == "LUG-16"
+    assert resolve_line("16mm2 copper table lug", VARIANTS, [], None).sku is None
+
+
+def test_a_plural_is_the_same_word_however_short() -> None:
+    assert resolve_line("16mm2 copper cable lugs", VARIANTS, [], None).sku == "LUG-16"
+
+
+def test_one_letter_changed_in_a_long_word_is_still_another_word() -> None:
+    products = [MasterProduct("CON-20", "20mm rigid conduit 4m", "length")]
+
+    assert resolve_line("20mm rigid conduit 4m grey", products, [], None).sku is None
+    assert resolve_line("20mm rigid conduct 4m", products, [], None).sku is None
+    assert resolve_line("20mm rigid conduits 4m", products, [], None).sku == "CON-20"
+
+
+def test_a_bare_number_is_not_a_size() -> None:
+    """ "conduit 20" may mean 20mm or 20 metres: no unit, no match."""
+    products = [MasterProduct("CON-25", "conduit 25mm 20m", "length")]
+
+    assert resolve_line("conduit 20", products, [], None).sku is None
+    assert resolve_line("conduit 20m 25mm", products, [], None).sku == "CON-25"
+
+
+def test_a_short_word_with_a_letter_missing_is_another_word() -> None:
+    products = [MasterProduct("CVR-B", "black cover plate", "each")]
+
+    assert resolve_line("back cover plate", products, [], None).sku is None
+    assert resolve_line("black cover plat", products, [], None).sku is None
+    assert resolve_line("blakc cover plate", products, [], None).sku == "CVR-B"

@@ -327,3 +327,11 @@ def test_approve_notifies_org_webhook_and_failure_keeps_receipt() -> None:
     assert data["fulfillment"]["notify_error"]  # the failed webhook is reported
     assert len(client.app.state.order_sink.submitted) == 1
     assert client.app.state.notifier.sent == []  # org webhook took precedence
+
+
+def test_json_org_settings_keep_the_erp_connection(tmp_path) -> None:
+    path = tmp_path / "org_settings.json"
+    JsonOrgSettings(path).set_erp("org-a", "unleashed", "api-id-123", "key-1")
+
+    assert JsonOrgSettings(path).get_erp("org-a")["account"] == "api-id-123"
+    assert JsonOrgSettings(path).get_erp("org-b")["kind"] == ""

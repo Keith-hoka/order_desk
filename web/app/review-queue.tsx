@@ -610,7 +610,7 @@ function Matching({ item }: { item: ReviewItem }) {
           {line.sku ? (
             <span className="text-ink">
               <span className="font-mono">{line.sku}</span> {line.name}
-              <span className={`ml-2 ${line.method === "fuzzy" ? "text-amber" : "text-ink-faint"}`}>
+              <span className={`ml-2 ${line.method === "fuzzy" || line.method === "history" ? "text-amber" : "text-ink-faint"}`}>
                 {t(`method.${line.method}` as MessageKey)}
               </span>
             </span>
