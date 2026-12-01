@@ -63,6 +63,7 @@ export interface Check {
     | "attachment_unread"
     | "attachment_truncated"
     | "attachments_not_read"
+    | "extraction_failed"
     | "sku_unresolved"
     | "sku_fuzzy"
     | "sku_history"

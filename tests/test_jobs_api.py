@@ -251,3 +251,48 @@ def test_the_servers_mailbox_is_the_demo_orgs_only() -> None:
     assert resp.status_code == 503
     assert shown["configured"] is False
     assert _jobs(client, "org-a") == []
+
+
+def test_a_failed_read_can_be_tried_again_from_the_queue() -> None:
+    """The month's limit is reached: the message waits as a placeholder. Once
+    the limit is lifted, one request reads it properly."""
+    client = _app(FakeExtractor(), monthly_read_limit=1)
+    client.post("/exceptions/extract", headers=auth(), json={"subject": "one", "body": "b"})
+    drain(client)
+    job_id = client.post(
+        "/exceptions/extract", headers=auth(), json={"subject": "two", "body": "b"}
+    ).json()["id"]
+    drain(client)
+
+    failed = next(j for j in client.get("/jobs", headers=auth()).json() if j["id"] == job_id)
+    placeholder = next(
+        i for i in client.get("/exceptions", headers=auth()).json() if i["subject"] == "two"
+    )
+    assert failed["status"] == "failed" and "limit of 1" in failed["error"]
+    assert placeholder["checks"][0]["code"] == "extraction_failed"
+    assert placeholder["checks"][0]["params"]["job_id"] == job_id
+
+    client.app.state.settings = Settings(
+        adapter_model="x", vllm_base_url="", vllm_api_key="", jwt_secret=SECRET
+    )
+    again = client.post(f"/jobs/{job_id}/retry", headers=auth())
+    drain(client)
+
+    assert (again.status_code, again.json()["status"]) == (202, "queued")
+    item = next(
+        i for i in client.get("/exceptions", headers=auth()).json() if i["subject"] == "two"
+    )
+    assert item["checks"] == []
+    assert client.app.state.audit.list("org-a")[0].action == "item.extracted"
+
+
+def test_only_a_failed_job_of_ones_own_org_is_retried() -> None:
+    client = _app(FakeExtractor())
+    job_id = client.post(
+        "/exceptions/extract", headers=auth(), json={"subject": "s", "body": "b"}
+    ).json()["id"]
+
+    assert client.post(f"/jobs/{job_id}/retry", headers=auth()).status_code == 409  # not failed
+    assert client.post(f"/jobs/{job_id}/retry", headers=auth(org_id="org-b")).status_code == 404
+    assert client.post("/jobs/nope/retry", headers=auth()).status_code == 404
+    assert client.post(f"/jobs/{job_id}/retry").status_code == 401

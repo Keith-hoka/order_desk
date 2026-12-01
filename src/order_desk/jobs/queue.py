@@ -87,6 +87,15 @@ class JobQueue(Protocol):
         """When each stored message arrived, without loading the messages."""
         ...
 
+    def get_job(self, org_id: str, job_id: str) -> Job | None:
+        """The org's job; None for another org's."""
+        ...
+
+    def requeue(self, org_id: str, job_id: str) -> Job | None:
+        """Put the org's failed job back with its attempts restored; None
+        when it is not theirs or has not failed."""
+        ...
+
     def reclaim_stalled(self, timeout: timedelta) -> int: ...
     def list_recent(self, org_id: str, limit: int = 20) -> list[Job]: ...
     def purge(self, org_id: str) -> None:
@@ -110,6 +119,11 @@ def new_job(org_id: str, kind: str, payload: dict, now: datetime) -> Job:
         created_at=now,
         finished_at=None,
     )
+
+
+def put_back(job: Job, now: datetime) -> None:
+    """A failed job, as good as new: shared by every queue."""
+    job.status, job.attempts, job.run_after, job.finished_at = QUEUED, 0, now, None
 
 
 def settle_failure(job: Job, error: str, now: datetime, final: bool = False) -> None:
@@ -187,6 +201,19 @@ class InMemoryJobQueue:
     def fail(self, job_id: str, error: str, final: bool = False) -> None:
         with self._lock:
             settle_failure(self._jobs[job_id], error, self.clock(), final)
+
+    def get_job(self, org_id: str, job_id: str) -> Job | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return replace(job) if job is not None and job.org_id == org_id else None
+
+    def requeue(self, org_id: str, job_id: str) -> Job | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None or job.org_id != org_id or job.status != FAILED:
+                return None
+            put_back(job, self.clock())
+            return replace(job)
 
     def received_times(self, inbound_ids: list[str]) -> dict[str, datetime]:
         return {i: self._emails[i].received_at for i in inbound_ids if i in self._emails}

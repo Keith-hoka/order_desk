@@ -385,3 +385,81 @@ def test_signup_can_be_closed_once_the_customer_has_their_org() -> None:
     )
 
     assert (resp.status_code, resp.json()["detail"]) == (403, "sign-up is closed on this server")
+
+
+# --- guessing a password is slowed to a crawl ---
+
+
+def _try(client, email: str, password: str):
+    return client.post("/auth/login", headers=service, json={"email": email, "password": password})
+
+
+@pytest.mark.parametrize("email", ["ann@a.test", "nobody@a.test"])
+def test_five_wrong_passwords_close_the_door_for_a_while(email: str) -> None:
+    """The same for an address with no account: the refusal must not say
+    which addresses have one."""
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+    for _ in range(5):
+        assert _try(client, email, "wrong-password").status_code == 401
+
+    locked = _try(client, email.upper(), "password-1")  # even the right password now
+
+    assert locked.status_code == 429
+    assert "try again" in locked.json()["detail"]
+    assert _try(client, "ben@a.test", "wrong-password").status_code == 401  # others unaffected
+
+
+def test_the_door_opens_again_after_the_wait(monkeypatch) -> None:
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+    guard = client.app.state.login_guard
+    now = [1000.0]
+    guard.clock = lambda: now[0]
+    for _ in range(5):
+        _try(client, "ann@a.test", "wrong-password")
+    assert _try(client, "ann@a.test", "password-1").status_code == 429
+
+    now[0] += 15 * 60 + 1
+
+    assert _try(client, "ann@a.test", "password-1").status_code == 200
+
+
+def test_a_right_password_forgets_the_earlier_slips() -> None:
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+    for _ in range(4):
+        _try(client, "ann@a.test", "wrong-password")
+    assert _try(client, "ann@a.test", "password-1").status_code == 200
+
+    for _ in range(4):
+        _try(client, "ann@a.test", "wrong-password")
+    assert _try(client, "ann@a.test", "password-1").status_code == 200
+
+
+def test_a_lockout_is_on_the_audit_trail_once() -> None:
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+    for _ in range(8):
+        _try(client, "ann@a.test", "wrong-password")
+
+    events = [e.action for e in client.app.state.audit.list("org-a")]
+    assert events.count("auth.locked") == 1
+
+
+def test_the_guard_does_not_remember_addresses_forever() -> None:
+    from order_desk.api.login_guard import MAX_TRACKED, LoginGuard
+
+    now = [0.0]
+    guard = LoginGuard(clock=lambda: now[0])
+    for n in range(MAX_TRACKED):
+        guard.failed(f"stranger-{n}@x.test")
+    now[0] += 16 * 60
+    guard.failed("one-more@x.test")
+
+    assert len(guard._failures) == 1
+
+
+def test_an_absurdly_long_address_is_refused_without_being_remembered() -> None:
+    client = _client_with(("ann@a.test", "org-a", "admin"))
+
+    resp = _try(client, "a" * 5000 + "@x.test", "whatever-1")
+
+    assert resp.status_code == 401
+    assert client.app.state.login_guard._failures == {}

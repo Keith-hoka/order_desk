@@ -17,6 +17,7 @@ from order_desk.api.erp_routes import erp_router
 from order_desk.api.export_routes import export_router
 from order_desk.api.inbound_routes import inbound_router
 from order_desk.api.job_routes import jobs_router
+from order_desk.api.login_guard import LoginGuard
 from order_desk.api.observability import RequestContext, configure_logging, init_sentry
 from order_desk.api.review_routes import dns_txt_lookup, org_router, review_router
 from order_desk.api.routes import router
@@ -222,6 +223,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.order_sink = app.state.orders or file_sink
     app.state.notifier = build_notifier(settings.slack_webhook_url or None)
     app.state.txt_lookup = dns_txt_lookup
+    app.state.login_guard = LoginGuard()
     app.state.erp_connector = lambda connection: connector_for(connection, settings)
     app.state.worker = Worker(app.state, build_handlers(app.state))
     return app

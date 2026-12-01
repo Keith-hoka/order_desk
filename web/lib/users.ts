@@ -8,6 +8,7 @@
  * service-scoped token that only this server can mint.
  */
 import "server-only";
+import { CredentialsSignin } from "next-auth";
 import { mintServiceToken } from "./api-token";
 import type { Role, User } from "./types";
 
@@ -37,6 +38,11 @@ async function servicePost(path: string, body: unknown): Promise<Response> {
 
 /** The user for a correct email and password; null for a wrong one. Throws
  *  when the API cannot answer, so the page can say so. */
+/** The address has had too many wrong passwords and must wait. */
+export class TooManyAttempts extends CredentialsSignin {
+  code = "locked";
+}
+
 export async function verifyUser(email: string, password: string): Promise<User | null> {
   const res = await servicePost("/auth/login", { email, password });
   if (res.ok) return toUser(await res.json());
@@ -44,6 +50,7 @@ export async function verifyUser(email: string, password: string): Promise<User 
   // only the API's own "wrong email or password" is a wrong password; a
   // rejected service token or an API error is the service being unavailable
   if (res.status === 401 && detail === "invalid credentials") return null;
+  if (res.status === 429) throw new TooManyAttempts();
   throw new Error(`sign-in service failed (${res.status})`);
 }
 

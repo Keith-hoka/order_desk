@@ -241,3 +241,22 @@ def test_received_times_come_without_the_messages(queue) -> None:
     times = queue.received_times(ids)
 
     assert times == {ids[0]: T0, ids[1]: T0 + timedelta(seconds=5)}
+
+
+def test_a_failed_job_can_be_put_back_by_its_own_org(queue) -> None:
+    job = queue.enqueue("org-a", "extract_email", {"subject": "s"})
+    queue.claim()
+    queue.fail(job.id, "boom", final=True)
+
+    assert queue.requeue("org-b", job.id) is None  # another org's job
+    again = queue.requeue("org-a", job.id)
+
+    assert (again.status, again.attempts, again.finished_at) == (QUEUED, 0, None)
+    assert queue.claim().id == job.id
+
+
+def test_only_a_failed_job_is_put_back(queue) -> None:
+    job = queue.enqueue("org-a", "extract_email", {"subject": "s"})
+
+    assert queue.requeue("org-a", job.id) is None  # still waiting its turn
+    assert queue.requeue("org-a", "no-such-job") is None

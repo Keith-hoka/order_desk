@@ -32,7 +32,9 @@ export default async function LoginPage({
       if ((e as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw e;
       // a wrong password is CredentialsSignin; anything else means the API
       // could not be asked
-      const wrong = (e as { type?: string })?.type === "CredentialsSignin";
+      const failure = e as { type?: string; code?: string };
+      if (failure?.code === "locked") redirect("/login?error=locked");
+      const wrong = failure?.type === "CredentialsSignin";
       redirect(wrong ? "/login?error=1" : "/login?error=unavailable");
     }
   }
@@ -65,6 +67,8 @@ export default async function LoginPage({
             <p className="text-sm text-brick">
               {error === "unavailable"
                 ? t("login.unavailable")
+                : error === "locked"
+                  ? t("login.locked")
                 : error === "sso"
                   ? t("login.sso_refused", { reason: reason ?? "—" })
                   : t("login.invalid")}

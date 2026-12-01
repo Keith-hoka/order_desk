@@ -186,9 +186,9 @@ Every one of these is stated in the milestone docs too, not just here.
   TXT record before anyone is let in by it.
 - **Org secrets are encrypted at rest** (Fernet) under a key from the
   environment — not a vault, and there is no key rotation.
-- **Jobs are at-least-once**, made safe by idempotent handlers. A job that
-  fails six times over a quarter of an hour stays failed; there is no re-queue
-  button yet.
+- **Jobs are at-least-once**, made safe by idempotent handlers. A message whose
+  read fails six times over a quarter of an hour is put in the queue unread,
+  to be keyed by hand or read again.
 - **Not run:** a cloud deployment (the production stack has run on a laptop
   only), the CI workflow, a real identity provider, a real Postmark delivery,
   a real Sentry project, a live Unleashed account. → [Phase 12](docs/phase12_milestone.md)

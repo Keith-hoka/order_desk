@@ -19,12 +19,15 @@ MULTIPLE_ORDERS = "multiple_orders"
 ATTACHMENT_UNREAD = "attachment_unread"
 ATTACHMENT_TRUNCATED = "attachment_truncated"
 ATTACHMENTS_NOT_READ = "attachments_not_read"
+# the message was never read: the model failed, or the month's limit was reached
+EXTRACTION_FAILED = "extraction_failed"
 
 # the same ordering the adapter path uses: certainly wrong > needs a look >
 # statistical risk
 WEIGHTS = {
     REQUIRED_MISSING: 10.0,
     MULTIPLE_ORDERS: 10.0,
+    EXTRACTION_FAILED: 10.0,
     ATTACHMENT_UNREAD: 4.0,
     ATTACHMENT_TRUNCATED: 4.0,
     ATTACHMENTS_NOT_READ: 4.0,

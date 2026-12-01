@@ -13,6 +13,7 @@ import {
   searchProductsAction,
   setPicksAction,
   submitReviewAction,
+  retryJobAction,
 } from "./actions";
 import type {
   Check,
@@ -85,6 +86,36 @@ function fieldName(t: Translate, path: string | null): string {
   return t(`field.${path}` as MessageKey);
 }
 
+/** Ask for a message the model could not read to be read again. The queue
+ *  picks the result up on its next refresh. */
+function ReadAgain({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<"idle" | "queued" | string>("idle");
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const t = useT();
+
+  function run() {
+    startTransition(async () => {
+      const result = await retryJobAction(jobId);
+      setState("error" in result ? result.error : "queued");
+      router.refresh();
+    });
+  }
+
+  return (
+    <p className="mb-5 text-xs">
+      <button
+        onClick={run}
+        disabled={pending || state === "queued"}
+        className="rounded border border-line bg-surface px-3 py-1.5 text-ink-soft transition enabled:hover:border-ink-faint disabled:opacity-40"
+      >
+        {state === "queued" ? t("check.read_again_queued") : t("check.read_again")}
+      </button>
+      {state !== "idle" && state !== "queued" && <span className="ml-2 text-brick">{state}</span>}
+    </p>
+  );
+}
+
 /** A check in a reviewer's words. */
 function checkText(t: Translate, c: Check): string {
   if (c.code === "required_missing" && c.path === "line_items") return t("check.no_lines");
@@ -92,6 +123,7 @@ function checkText(t: Translate, c: Check): string {
 }
 
 const BLOCKING: Check["code"][] = [
+  "extraction_failed",
   "required_missing",
   "multiple_orders",
   "sku_unresolved",
@@ -854,6 +886,12 @@ function Detail({
         <span className={`mt-1.5 h-1.5 w-1.5 flex-none rounded-full ${style.dot}`} />
         <span className={`text-sm leading-relaxed ${style.text}`}>{reason.label}</span>
       </div>
+
+      {item.checks
+        .filter((c) => c.code === "extraction_failed")
+        .map((c) => (
+          <ReadAgain key={String(c.params.job_id)} jobId={String(c.params.job_id)} />
+        ))}
 
       {item.checks.length > 1 && (
         <ul className="mb-5 flex flex-col gap-1 text-xs text-ink-soft">

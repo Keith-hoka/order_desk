@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from order_desk.api.auth import Principal
+from order_desk.api.login_guard import MAX_ADDRESS_CHARS
 from order_desk.api.scopes import require_scope
 from order_desk.api.tenancy import DEMO_ORG_ID
 from order_desk.api.users import (
@@ -78,10 +79,25 @@ def _actor(principal: Principal | None) -> str:
 def login(
     creds: Credentials, request: Request, _: Principal | None = Depends(service_only)
 ) -> UserOut:
-    user = authenticate(request.app.state.users, creds.email, creds.password)
+    state, email = request.app.state, normalize_email(creds.email)
+    if len(email) > MAX_ADDRESS_CHARS:  # no account has it: not worth remembering
+        raise HTTPException(status_code=401, detail="invalid credentials")
+    wait = state.login_guard.wait_seconds(email)
+    if wait:
+        minutes = -(-wait // 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"too many wrong passwords; try again in {minutes} minute(s)",
+            headers={"Retry-After": str(wait)},
+        )
+    user = authenticate(state.users, creds.email, creds.password)
     if user is None:
+        known = state.users.get(email)
+        if state.login_guard.failed(email) and known is not None:
+            state.audit.record(known.org_id, email, "auth.locked")
         # one message for a wrong password and an unknown email
         raise HTTPException(status_code=401, detail="invalid credentials")
+    state.login_guard.succeeded(email)
     request.app.state.audit.record(user.org_id, user.email, "auth.login")
     return _out(user)
 

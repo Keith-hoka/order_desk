@@ -73,9 +73,15 @@ the stack starts and every 24 hours after, and deletes dumps older than 14
 days (`BACKUP_KEEP_DAYS` in `deploy/.env`). `docker compose ps` shows `backup`
 as unhealthy when the newest dump is more than 26 hours old.
 
-**Copy `deploy/backups/` off the machine every night** (object storage, or
-`rsync` to another host): a dump on the VM's own disk is lost with the VM. A
-dump holds the customer's whole data; treat it like the database. Keep
+**Turn on the off-site copy**: a dump on the VM's own disk is lost with the
+VM. Fill in the `BACKUP_REMOTE` and `RCLONE_CONFIG_OFFSITE_*` lines of
+`deploy/.env` for any S3-compatible bucket (private, encrypted at rest) and
+start the stack with `--profile offsite`; the `offsite` service then copies
+every dump there hourly and shows unhealthy after three hours without a
+successful copy. It never deletes at the far end: set how long dumps are kept
+with a lifecycle rule on the bucket. A dump holds the customer's whole data;
+treat it like the database. (Run on 2026-12-02 against a local S3-compatible
+server; not yet against a cloud bucket.) Keep
 `deploy/.env` somewhere safe too: without `SETTINGS_ENCRYPTION_KEY` the stored
 mailbox password and Slack webhook cannot be read (they would have to be
 entered again).
@@ -96,6 +102,8 @@ docker compose -f compose.prod.yml up -d --build
 ```
 
 The API migrates the database schema when it starts. Take a backup first.
+If the off-site copy is on, keep `--profile offsite` on every `up`: without it
+that service is not started again.
 
 ## Checks
 

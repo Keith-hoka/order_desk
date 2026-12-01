@@ -11,6 +11,7 @@ import {
   fetchAttachmentTable,
   fetchJobs,
   listCustomers,
+  retryJob,
   rotateInboundToken,
   searchProducts,
   sendOrder,
@@ -302,6 +303,17 @@ export async function sendOrderAction(orderId: string): Promise<{ ok: true } | {
   try {
     await sendOrder(orderId);
     revalidatePath("/export");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Read again a message the model could not read the first time. */
+export async function retryJobAction(jobId: string): Promise<{ ok: true } | { error: string }> {
+  try {
+    await retryJob(jobId);
+    revalidatePath("/");
     return { ok: true };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };

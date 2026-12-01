@@ -79,3 +79,29 @@ Drill: database volume deleted, restored, every table's row count identical.
 Not run: a cloud VM, a public hostname with a real certificate, a real mail
 provider, copying dumps off the machine (documented, not automated). There
 is no throttling of sign-in attempts.
+
+## Before the first paying customer (2026-12-02)
+
+Five gaps closed after the phase above.
+
+- **What a month may cost.** `MONTHLY_READ_LIMIT` caps how many messages the
+  model reads for an org in a calendar month. Past it, nothing more is sent
+  to the model. Before this only a legacy route was capped: a forwarding loop
+  into the inbound webhook had no ceiling.
+- **A message the model never read is not lost.** When a read fails for good
+  (the limit, or every retry spent) the message is put in the review queue as
+  it arrived, flagged, with Slack told if a webhook is set; "Read it again"
+  retries it. A re-read never replaces a placeholder someone has started
+  keying.
+- **Guessing a password.** Five wrong passwords for an address in a quarter
+  of an hour and it is refused until the quarter hour is over, whether or not
+  the address has an account. Counted in the API process: a restart forgets.
+- **Backups leave the machine.** The `offsite` service copies each dump to an
+  S3-compatible bucket hourly (run against a local S3 server; not yet a cloud
+  bucket).
+- **CI sees the web app.** A Playwright smoke test drives the production
+  build against the API (sign-in, an order, every page, the lockout); CI also
+  audits dependencies, scans for secrets and runs bandit. The first audit
+  found known vulnerabilities in pyjwt, urllib3 and Next.js 16.2.10 (one a
+  proxy bypass): all dependencies were upgraded, Next.js to 16.4.6. CI itself
+  has still never run: nothing has been pushed.

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from order_desk.db.models import InboundEmailRow, JobRow
 from order_desk.jobs.queue import (
+    FAILED,
     QUEUED,
     RUNNING,
     STALLED,
@@ -25,6 +26,7 @@ from order_desk.jobs.queue import (
     InboundEmail,
     Job,
     new_job,
+    put_back,
     settle_failure,
     utcnow,
 )
@@ -63,7 +65,7 @@ def _to_row(job: Job) -> JobRow:
 
 
 def _apply(row: JobRow, job: Job) -> None:
-    for name in ("status", "run_after", "locked_at", "last_error", "finished_at"):
+    for name in ("status", "attempts", "run_after", "locked_at", "last_error", "finished_at"):
         setattr(row, name, getattr(job, name))
 
 
@@ -160,6 +162,21 @@ class SqlJobQueue:
             job = _to_job(row)
             settle_failure(job, error, self.clock(), final)
             _apply(row, job)
+
+    def get_job(self, org_id: str, job_id: str) -> Job | None:
+        with Session(self._engine) as session:
+            row = session.get(JobRow, job_id)
+            return _to_job(row) if row is not None and row.org_id == org_id else None
+
+    def requeue(self, org_id: str, job_id: str) -> Job | None:
+        with Session(self._engine) as session, session.begin():
+            row = session.get(JobRow, job_id, with_for_update=True)
+            if row is None or row.org_id != org_id or row.status != FAILED:
+                return None
+            job = _to_job(row)
+            put_back(job, self.clock())
+            _apply(row, job)
+            return job
 
     def reclaim_stalled(self, timeout: timedelta) -> int:
         now = self.clock()

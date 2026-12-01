@@ -104,6 +104,27 @@ services:
       start_interval: 10s
     restart: unless-stopped
 
+  # Copies the dumps off this machine. On only when asked for:
+  #   docker compose -f compose.prod.yml --profile offsite up -d
+  offsite:
+    profiles: ["offsite"]
+    image: rclone/rclone:1
+    entrypoint: ["sh", "/offsite.sh"]
+    env_file: .env
+    volumes:
+      - ./offsite.sh:/offsite.sh:ro
+      - ./backups:/backups
+    depends_on:
+      - backup
+    healthcheck:
+      # unhealthy when no copy has worked for three hours
+      test: ["CMD-SHELL", "find /backups -name .offsite-ok -mmin -180 | grep -q ."]
+      interval: 30m
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+    restart: unless-stopped
+
 volumes:
   pgdata:
   caddy_data:

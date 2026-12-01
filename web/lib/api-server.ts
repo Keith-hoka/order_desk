@@ -446,3 +446,13 @@ export async function sendOrder(orderId: string): Promise<Job> {
   if (!res.ok) throw await refusal(res, "Could not send the order");
   return res.json();
 }
+
+/** Put a failed job back in the queue: a message that could not be read is read again. */
+export async function retryJob(jobId: string): Promise<Job> {
+  const res = await fetch(`${API_BASE}/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: "POST",
+    headers: await authHeaders(),
+  });
+  if (!res.ok) throw await refusal(res, "Could not try again");
+  return res.json();
+}

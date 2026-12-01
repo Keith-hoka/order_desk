@@ -13,6 +13,7 @@ from order_desk.api.audit_log import InMemoryAuditLog
 from order_desk.api.config import Settings
 from order_desk.api.live_extract import ApiLiveExtractor
 from order_desk.api.master import InMemoryMasterStore
+from order_desk.api.metering import InMemoryMeteringStore
 from order_desk.api.org_settings import InMemoryOrgSettings
 from order_desk.api.review_store import InMemoryReviewStore
 from order_desk.api.users import InMemoryUserStore
@@ -182,6 +183,7 @@ def state(monkeypatch):
         master=InMemoryMasterStore(),
         users=InMemoryUserStore(),
         org_settings=InMemoryOrgSettings(),
+        metering=InMemoryMeteringStore(),
         settings=Settings(adapter_model="x", vllm_base_url="", vllm_api_key="", jwt_secret=""),
     )
 
