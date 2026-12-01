@@ -868,7 +868,7 @@ function Detail({
         {item.body || t("detail.no_text")}
       </p>
 
-      {item.documents.length > 0 && <Documents key={item.id} item={item} />}
+      {item.documents.length > 0 && <Documents key={`documents-${item.id}`} item={item} />}
 
       <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
         {t("detail.extracted")}
@@ -1058,7 +1058,7 @@ function Detail({
           </>
         )}
       </div>
-      {!editing && item.resolution && <Matching key={item.id} item={item} />}
+      {!editing && item.resolution && <Matching key={`matching-${item.id}`} item={item} />}
       {!editing && missing.length > 0 && !approveDisabled(item) && (
         <p className="mt-2 text-xs text-brick">
           {t("approve.needs", { missing: missing.join(", ") })}
