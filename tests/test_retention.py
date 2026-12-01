@@ -124,3 +124,26 @@ def test_the_app_sweeps_only_when_a_retention_period_is_set(tmp_path) -> None:
 
     assert kept_forever.state.worker.hourly is None
     assert swept.state.worker.hourly() == {"messages": 0}
+
+
+def test_an_export_holds_no_credentials(engine) -> None:
+    from order_desk.api.users import (
+        InMemoryUserStore,  # noqa: F401
+        register,
+    )
+    from order_desk.db.crypto import SecretBox
+    from order_desk.db.org_settings import SqlOrgSettings
+    from order_desk.db.users import SqlUserStore
+
+    register(SqlUserStore(engine), "ann@a.test", "password-1", "org-a", "admin")
+    settings = SqlOrgSettings(engine, SecretBox("k"))
+    settings.set_erp("org-a", "unleashed", "api-id-1", "the-erp-key")
+    settings.set_inbound_token_hash("org-a", "a" * 64)
+
+    exported = export_org(engine, "org-a")
+
+    (user,), (org,) = exported["users"], exported["org_settings"]
+    assert user["email"] == "ann@a.test" and org["erp_account"] == "api-id-1"
+    secrets = [user["password_hash"], org["erp_key_enc"], org["inbound_token_hash"],
+               org["mailbox_password_enc"], org["slack_webhook_url_enc"]]  # fmt: skip
+    assert set(secrets) == {"[not exported]"}

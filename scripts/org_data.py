@@ -7,7 +7,8 @@
 For the end of an engagement, or a customer asking what is held about them.
 The export holds every row of every table for that org: orders, messages
 with their attachments (base64), products, customers, members, the audit
-trail. Stored secrets come out still sealed. `delete` cannot be undone: export
+trail. Credentials (password hashes, stored keys, tokens) are left out.
+`delete` cannot be undone: export
 first, and remember the backups still hold the org until they age out.
 """
 

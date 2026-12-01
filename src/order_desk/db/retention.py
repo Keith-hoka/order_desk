@@ -21,6 +21,10 @@ from sqlalchemy.orm import Session
 from order_desk.db.models import Base, InboundEmailRow, ReviewItemRow
 
 REMOVED = "[removed at the end of the retention period]"
+NOT_EXPORTED = "[not exported]"
+# what lets someone in rather than what is held about the org: a password
+# hash, a sealed secret, a token. An export is handed to people; these are not
+_CREDENTIAL = ("password_hash", "_enc", "_token", "_token_hash")
 DECIDED = ("approved", "rejected")
 
 
@@ -53,11 +57,14 @@ def _plain(value):
 
 def export_org(engine: Engine, org_id: str) -> dict[str, list[dict]]:
     """Every row held for the org, by table; bytes as base64, times as ISO.
-    Secrets come out as stored: still sealed under the server's key."""
+    Credentials are left out: password hashes, sealed secrets, tokens."""
     with engine.connect() as conn:
         return {
             table.name: [
-                {key: _plain(value) for key, value in row._mapping.items()}
+                {
+                    key: NOT_EXPORTED if key.endswith(_CREDENTIAL) else _plain(value)
+                    for key, value in row._mapping.items()
+                }
                 for row in conn.execute(select(table).where(table.c.org_id == org_id))
             ]
             for table in _org_tables()

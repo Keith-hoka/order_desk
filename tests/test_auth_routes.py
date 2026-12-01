@@ -477,15 +477,18 @@ def test_guesses_made_at_the_same_moment_are_all_counted() -> None:
     assert sum(let_in) == MAX_FAILURES
 
 
-def test_a_full_guard_refuses_a_new_address_rather_than_grow_or_wave_it_through() -> None:
-    from order_desk.api.login_guard import MAX_TRACKED, LoginGuard
+def test_a_full_guard_makes_room_by_dropping_the_address_with_the_fewest_misses() -> None:
+    """Neither waved through uncounted nor refused: a new address is always
+    counted, and the one closest to locked out is the last to be forgotten."""
+    from order_desk.api.login_guard import MAX_FAILURES, MAX_TRACKED, LoginGuard
 
     guard = LoginGuard(clock=lambda: 0.0)
-    for n in range(MAX_TRACKED):
+    for _ in range(MAX_FAILURES):
+        guard.enter("victim@x.test")
+    for n in range(MAX_TRACKED - 1):
         guard.enter(f"stranger-{n}@x.test")
 
-    # full of live entries: a new address is refused, not let through uncounted --
-    # otherwise filling the guard with junk would switch it off for everyone
-    assert guard.enter("victim@x.test") > 0
+    assert guard.enter("newcomer@x.test") == 0  # let in, and counted
     assert len(guard._failures) == MAX_TRACKED
-    assert guard.enter("stranger-0@x.test") == 0  # one already counted carries on
+    assert "newcomer@x.test" in guard._failures
+    assert guard.enter("victim@x.test") > 0  # still locked: junk did not push it out
