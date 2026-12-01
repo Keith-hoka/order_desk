@@ -7,7 +7,9 @@ as Phase 7's pipeline produced them.
 Two modes, chosen the way the API chooses its stores:
 
 - DATABASE_URL set: the 66 seed exceptions are put back to pristine in the
-  database and the two demo accounts are created if absent. Everything else in
+  database and the two demo accounts are created if absent. The second demo
+  org (an electrical wholesaler: orders as PDFs, scans, photos, spreadsheets,
+  chat screenshots) is loaded too, with its own admin account. Everything else in
   the database -- live extractions, other orgs, the audit trail -- is left
   alone.
 - DATABASE_URL unset: the seed file is copied over data/review_queue.json.
@@ -26,12 +28,13 @@ import os
 import shutil
 from pathlib import Path
 
-from order_desk.db.demo import reset_demo
+from order_desk.db.demo import ELECTRICAL_ADMIN, reset_demo, reset_demo_electrical
 from order_desk.db.engine import make_engine
 from order_desk.db.migrate import upgrade
 
 SEED = Path("data/review_queue.seed.json")
 WORKING = Path("data/review_queue.json")
+ELECTRICAL = Path("data/demo_electrical")
 
 
 def main() -> None:
@@ -43,6 +46,9 @@ def main() -> None:
         upgrade(engine)
         restored = reset_demo(engine, SEED)
         print(f"reset {restored} seed exceptions in the database; demo accounts are present")
+        if ELECTRICAL.exists():
+            loaded = reset_demo_electrical(engine, ELECTRICAL)
+            print(f"loaded {loaded} orders for the electrical demo org ({ELECTRICAL_ADMIN})")
         return
     shutil.copyfile(SEED, WORKING)
     print(f"reset {WORKING} from {SEED} (66 pending exceptions)")

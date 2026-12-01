@@ -45,3 +45,67 @@ class LiveExtractor:
 
         state = process_raw(self._app, raw)
         return build_review_item(state, self._calibrator, item_id)
+
+
+class ApiLiveExtractor:
+    """Extraction through a model API that reads the attachments too.
+
+    One call returns the email class and the order, so an order that exists
+    only in a PDF or a photo is not routed away by a body-only classifier.
+    The item is flagged by checks, never by a confidence number: this path
+    has no token probabilities to calibrate.
+    """
+
+    wants_examples = True
+
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def extract(self, subject: str, body: str, item_id: str, examples=()) -> ReviewItem:
+        return self._item(subject, body, [], item_id, examples)
+
+    def extract_raw(
+        self, raw: bytes, item_id: str, examples=(), own_domains=frozenset()
+    ) -> ReviewItem:
+        """Read a stored message. One forwarded by the org's own staff is
+        read as the original: its sender is the customer, its body the order."""
+        from email.utils import parseaddr
+
+        from order_desk.ingest.attachments import documents_of
+        from order_desk.ingest.standardize import clean_body, standardize_email
+        from order_desk.review.resolution import is_own
+
+        std = standardize_email(raw)
+        sender, subject, body = std.sender, std.subject, std.body
+        own = is_own(parseaddr(sender)[1].lower(), set(own_domains))
+        if own and std.forwarded is not None:
+            sender, body = std.forwarded.sender, clean_body(std.forwarded.body)
+            subject = std.forwarded.subject or subject
+        item = self._item(subject, body, documents_of(raw), item_id, examples)
+        item.asks = list(std.asks)
+        item.sender = sender or None
+        return item
+
+    def _item(self, subject, body, documents, item_id, examples) -> ReviewItem:
+        from order_desk.review.checks import (
+            document_checks,
+            document_record,
+            order_checks,
+            priority_of,
+        )
+
+        envelope = self._client.extract(subject, body, documents, list(examples))
+        checks = order_checks(envelope) + document_checks(documents)
+        return ReviewItem(
+            id=item_id,
+            subject=subject,
+            body=body,
+            extraction=envelope.order.model_dump() if envelope.order else None,
+            field_flags=[],
+            asks=[],
+            violations=[],
+            priority=priority_of(checks),
+            checks=checks,
+            documents=[document_record(d) for d in documents],
+            customer_name_text=envelope.customer_name_text,
+        )

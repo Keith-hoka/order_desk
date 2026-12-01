@@ -36,6 +36,10 @@ export async function mintApiToken(user: {
   return new SignJWT({
     org_id: user.orgId,
     scopes: SCOPES_FOR_ROLE[user.role],
+    // tells the API this is a person's token: it then checks the account
+    // still exists in that org with that role, so removing a member takes
+    // effect at once, not when their browser session expires
+    via: "web",
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.email)

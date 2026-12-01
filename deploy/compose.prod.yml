@@ -1,0 +1,78 @@
+# order_desk in production on one VM: API, worker, review UI, Postgres, and a
+# proxy that gets and renews the TLS certificate. See docs/deploy.md.
+#
+#   cd deploy && cp .env.example .env    # fill it in
+#   docker compose -f compose.prod.yml up -d --build
+services:
+  proxy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  api:
+    build: ..
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://order_desk:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/order_desk
+      # the worker service runs the jobs; the API only queues them
+      WORKER_EMBEDDED: "0"
+      PUBLIC_API_URL: https://${APP_DOMAIN}/api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build: ..
+    command: ["python", "-m", "order_desk.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://order_desk:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/order_desk
+      # the API has already migrated the schema
+      DB_AUTO_MIGRATE: "0"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build: ../web
+    environment:
+      API_BASE: http://api:8000
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      AUTH_URL: https://${APP_DOMAIN}
+      AUTH_TRUST_HOST: "true"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: order_desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: order_desk
+    volumes:
+      # 18+ keeps its data under /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_desk -d order_desk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:

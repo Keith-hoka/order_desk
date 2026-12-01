@@ -293,3 +293,23 @@ def test_claiming_is_audited() -> None:
         "settings.sso_domain.set",
     ]
     assert events[2]["detail"] == {"domain": "acme.test"}
+
+
+def test_a_claim_changed_during_the_dns_check_is_not_verified() -> None:
+    """The check proves one domain. If the claim is swapped for another while
+    DNS is being asked, the other must not come out verified."""
+    client = make_client()
+    _ask(client, domain="acme.test")
+    claim = client.get("/org/sso-domain", headers=auth(ADMIN)).json()
+
+    def lookup_while_the_claim_changes(name):
+        _ask(client, domain="victim.test")  # a second request, mid-check
+        return [claim["txt_value"]]
+
+    client.app.state.txt_lookup = lookup_while_the_claim_changes
+    resp = client.post("/org/sso-domain/verify", headers=auth(ADMIN))
+
+    assert resp.status_code == 409
+    after = client.get("/org/sso-domain", headers=auth(ADMIN)).json()
+    assert (after["domain"], after["verified"]) == ("victim.test", False)
+    assert client.app.state.org_settings.org_for_sso_domain("victim.test") is None

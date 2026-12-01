@@ -36,11 +36,20 @@ class Settings:
     # Phase 12.2: the API runs queued jobs on a thread of its own unless a
     # separate `python -m order_desk.worker` process does
     worker_embedded: bool = True
+    # SIGNUP_OPEN=0 on a customer's host once their org exists
+    signup_open: bool = True
     # Phase 12.3: where the outside world reaches this API; shapes the inbound
     # webhook URL an admin is shown. Unset, the request's own base URL is used.
     public_api_url: str = ""
     # Phase 12.4: unhandled errors go to Sentry when set
     sentry_dsn: str = ""
+    # Phase 13.1: "api" reads the email and its attachments with a model API
+    # (no adapter, no Modal); anything else keeps the fine-tuned adapter path
+    extraction_backend: str = ""
+    extraction_model: str = "gpt-6.1-terra"
+    # how many of an org's approved orders are shown to the model as examples
+    fewshot_max: int = 5
+    fewshot_max_chars: int = 12000
 
     @property
     def encryption_key(self) -> str:
@@ -75,6 +84,11 @@ class Settings:
             settings_encryption_key=os.environ.get("SETTINGS_ENCRYPTION_KEY", ""),
             db_auto_migrate=os.environ.get("DB_AUTO_MIGRATE", "1") != "0",
             worker_embedded=os.environ.get("WORKER_EMBEDDED", "1") != "0",
+            signup_open=os.environ.get("SIGNUP_OPEN", "1") != "0",
             public_api_url=os.environ.get("PUBLIC_API_URL", ""),
             sentry_dsn=os.environ.get("SENTRY_DSN", ""),
+            extraction_backend=os.environ.get("EXTRACTION_BACKEND", ""),
+            extraction_model=os.environ.get("EXTRACTION_MODEL", "gpt-6.1-terra"),
+            fewshot_max=int(os.environ.get("FEWSHOT_MAX", "5")),
+            fewshot_max_chars=int(os.environ.get("FEWSHOT_MAX_CHARS", "12000")),
         )

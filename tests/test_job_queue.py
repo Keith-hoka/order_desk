@@ -219,3 +219,25 @@ def test_concurrent_claims_never_share_a_job(backend, tmp_path) -> None:
 
     assert len(claimed) == 40
     assert len(set(claimed)) == 40
+
+
+def test_a_final_failure_fails_at_once(queue) -> None:
+    queue.enqueue("org-a", "extract_email", {})
+    job = queue.claim()
+
+    queue.fail(job.id, "cannot succeed", final=True)
+
+    dead = queue.list_recent("org-a")[0]
+    assert (dead.status, dead.attempts, dead.last_error) == (FAILED, 1, "cannot succeed")
+    assert dead.finished_at is not None and queue.claim() is None
+
+
+def test_received_times_come_without_the_messages(queue) -> None:
+    first = queue.enqueue_email("org-a", "<m1@x>", "imap", b"raw", "a")
+    queue.clock.advance(seconds=5)
+    second = queue.enqueue_email("org-a", "<m2@x>", "imap", b"raw", "a")
+    ids = [first.payload["inbound_id"], second.payload["inbound_id"], "missing"]
+
+    times = queue.received_times(ids)
+
+    assert times == {ids[0]: T0, ids[1]: T0 + timedelta(seconds=5)}

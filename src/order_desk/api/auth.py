@@ -31,6 +31,8 @@ class Principal:
     sub: str
     org_id: str | None = None
     scopes: tuple[str, ...] = ()
+    # "web": minted by the review UI for a signed-in person
+    via: str | None = None
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -69,6 +71,7 @@ def decode_token(secret: str, token: str) -> Principal:
         sub=sub,
         org_id=org_id if isinstance(org_id, str) else None,
         scopes=scopes_tuple,
+        via=payload.get("via") if isinstance(payload.get("via"), str) else None,
     )
 
 
@@ -91,4 +94,19 @@ def require_auth(
     # it carries no org, which elsewhere would mean "every org"
     if principal.has_scope(SERVICE_SCOPE) and not request.url.path.startswith("/auth/"):
         raise HTTPException(status_code=403, detail="service token is for /auth only")
+    if principal.via == "web":
+        _check_membership(request, principal)
     return principal
+
+
+def _check_membership(request: Request, principal: Principal) -> None:
+    """A person's token is only as good as their account is today.
+
+    The review UI mints a token on every request from a browser session that
+    lasts for weeks, so the session alone would keep a removed member in. The
+    account must still exist, in that org, and hold the role the scopes claim.
+    """
+    user = request.app.state.users.get(principal.sub)
+    admin = principal.has_scope("org:admin")
+    if user is None or user.org_id != principal.org_id or (admin and user.role != "admin"):
+        raise HTTPException(status_code=401, detail="this account no longer has access")

@@ -1,0 +1,124 @@
+Order No,Customer PO,Customer,Order Date,Item Code,Qty
+SO-26001,PO-73481,Harbour Sparks,2026-11-02,RCBO-10D,10
+SO-26001,PO-73481,Harbour Sparks,2026-11-02,CPL-40,5
+SO-26002,PO-89726,Hillcrest Air and Power,2026-11-03,FLD-150,3
+SO-26002,PO-89726,Hillcrest Air and Power,2026-11-03,MCB-3P16,3
+SO-26002,PO-89726,Hillcrest Air and Power,2026-11-03,LED-D13-30,12
+SO-26003,PO-21374,Kelso Building Services,2026-11-04,MB-1G,10
+SO-26003,PO-21374,Kelso Building Services,2026-11-04,TAPE-GRE,20
+SO-26003,PO-21374,Kelso Building Services,2026-11-04,CON-R50,30
+SO-26004,PO-29443,Kelso Building Services,2026-11-04,TAPE-GRE,30
+SO-26004,PO-29443,Kelso Building Services,2026-11-04,CON-R25,100
+SO-26004,PO-29443,Kelso Building Services,2026-11-04,RCD-40-30,1
+SO-26004,PO-29443,Kelso Building Services,2026-11-04,ISO-20,1
+SO-26005,PO-54463,Kelso Building Services,2026-11-05,CON-R25,100
+SO-26005,PO-54463,Kelso Building Services,2026-11-05,SKT-15,25
+SO-26005,PO-54463,Kelso Building Services,2026-11-05,RCD-63-100,1
+SO-26005,PO-54463,Kelso Building Services,2026-11-05,WP-GPO6,6
+SO-26006,,Wattle Grove Maintenance,2026-11-06,TIE-300-N,15
+SO-26006,,Wattle Grove Maintenance,2026-11-06,RCD-40-30,1
+SO-26006,,Wattle Grove Maintenance,2026-11-06,CPL-20,2
+SO-26007,PO-89806,Rapid Response Electrical,2026-11-07,CON-F32,5
+SO-26007,PO-89806,Rapid Response Electrical,2026-11-07,DB-06,10
+SO-26007,PO-89806,Rapid Response Electrical,2026-11-07,JB-55-150,20
+SO-26007,PO-89806,Rapid Response Electrical,2026-11-07,RCBO-20D,5
+SO-26008,PO-16636,Coastline Solar Installers,2026-11-08,LED-B1500-40,10
+SO-26008,PO-16636,Coastline Solar Installers,2026-11-08,EXT-10,6
+SO-26009,,Lucky Star Kitchens 福星廚櫃,2026-11-08,ELB-40,3
+SO-26009,,Lucky Star Kitchens 福星廚櫃,2026-11-08,LED-D13-40,40
+SO-26009,,Lucky Star Kitchens 福星廚櫃,2026-11-08,RCD-40-30,10
+SO-26010,,Harbour Sparks,2026-11-09,SDI-10-100,3
+SO-26010,,Harbour Sparks,2026-11-09,JB-55-150,6
+SO-26010,,Harbour Sparks,2026-11-09,RCBO-10D,10
+SO-26010,,Harbour Sparks,2026-11-09,MISC-222,10
+SO-26010,,Harbour Sparks,2026-11-09,RCBO-32C,5
+SO-26011,PO-35616,Ironbark Fabrication,2026-11-10,ADP-M25,2
+SO-26011,PO-35616,Ironbark Fabrication,2026-11-10,RCD-63-100,2
+SO-26011,PO-35616,Ironbark Fabrication,2026-11-10,TIE-100-N,15
+SO-26012,,Golden Bridge Trading 金橋貿易,2026-11-10,LED-B1200-60,20
+SO-26012,,Golden Bridge Trading 金橋貿易,2026-11-10,LED-D07-30,4
+SO-26012,,Golden Bridge Trading 金橋貿易,2026-11-10,TPS-15-100,10
+SO-26012,,Golden Bridge Trading 金橋貿易,2026-11-10,DUCT-4025,25
+SO-26013,PO-40858,Wattle Grove Maintenance,2026-11-11,MCB-3P63,3
+SO-26013,PO-40858,Wattle Grove Maintenance,2026-11-11,CPL-32,2
+SO-26013,PO-40858,Wattle Grove Maintenance,2026-11-11,ADP-M16,2
+SO-26013,PO-40858,Wattle Grove Maintenance,2026-11-11,RCD-40-30,5
+SO-26013,PO-40858,Wattle Grove Maintenance,2026-11-11,SAD-32,3
+SO-26014,PO-15183,Kelso Building Services,2026-11-12,ORG-3C60,1
+SO-26014,PO-15183,Kelso Building Services,2026-11-12,RCD-63-100,10
+SO-26014,PO-15183,Kelso Building Services,2026-11-12,SKT-15,10
+SO-26014,PO-15183,Kelso Building Services,2026-11-12,CON-R50,50
+SO-26015,,Coastline Solar Installers,2026-11-13,RCD-25-30,10
+SO-26015,,Coastline Solar Installers,2026-11-13,FLD-150,10
+SO-26016,,Parkside Strata Services,2026-11-14,MCB-2P50,2
+SO-26016,,Parkside Strata Services,2026-11-14,FLD-030,5
+SO-26017,PO-61350,Wattle Grove Maintenance,2026-11-14,TIE-200-N,50
+SO-26017,PO-61350,Wattle Grove Maintenance,2026-11-14,SAD-25,1
+SO-26017,PO-61350,Wattle Grove Maintenance,2026-11-14,TIE-300-N,15
+SO-26017,PO-61350,Wattle Grove Maintenance,2026-11-14,ADP-M16,2
+SO-26018,,Two Rivers Property Care,2026-11-15,MB-2G,5
+SO-26018,,Two Rivers Property Care,2026-11-15,SOL-4-100,1
+SO-26018,,Two Rivers Property Care,2026-11-15,JB-66-200,4
+SO-26018,,Two Rivers Property Care,2026-11-15,GPO-2G,10
+SO-26019,,Lucky Star Kitchens 福星廚櫃,2026-11-16,CON-R16,20
+SO-26019,,Lucky Star Kitchens 福星廚櫃,2026-11-16,MCB-1P20,10
+SO-26019,,Lucky Star Kitchens 福星廚櫃,2026-11-16,MCB-2P63,5
+SO-26019,,Lucky Star Kitchens 福星廚櫃,2026-11-16,RCBO-20C,10
+SO-26020,,Kelso Building Services,2026-11-17,CON-R50,30
+SO-26020,,Kelso Building Services,2026-11-17,MB-1G,25
+SO-26020,,Kelso Building Services,2026-11-17,SKT-15,25
+SO-26021,PO-72771,Coastline Solar Installers,2026-11-18,FLD-150,10
+SO-26021,PO-72771,Coastline Solar Installers,2026-11-18,WP-GPO4,20
+SO-26021,PO-72771,Coastline Solar Installers,2026-11-18,JB-66-150,20
+SO-26021,PO-72771,Coastline Solar Installers,2026-11-18,RCD-25-30,3
+SO-26022,,Eastwood Home Lighting 東木燈飾,2026-11-18,ANC-1040,2
+SO-26022,,Eastwood Home Lighting 東木燈飾,2026-11-18,MISC-215,1
+SO-26022,,Eastwood Home Lighting 東木燈飾,2026-11-18,MISC-217,1
+SO-26022,,Eastwood Home Lighting 東木燈飾,2026-11-18,MB-1G,15
+SO-26023,,Eastwood Home Lighting 東木燈飾,2026-11-19,ELB-32,5
+SO-26023,,Eastwood Home Lighting 東木燈飾,2026-11-19,MB-1G,25
+SO-26023,,Eastwood Home Lighting 東木燈飾,2026-11-19,MISC-217,5
+SO-26024,,Two Rivers Property Care,2026-11-20,GPO-2G,50
+SO-26024,,Two Rivers Property Care,2026-11-20,ANC-840,3
+SO-26024,,Two Rivers Property Care,2026-11-20,CON-R16,10
+SO-26024,,Two Rivers Property Care,2026-11-20,ISO-32,5
+SO-26024,,Two Rivers Property Care,2026-11-20,LED-D07-30,4
+SO-26025,PO-41464,Brightway Shopfitting,2026-11-21,LED-B1200-60,20
+SO-26025,PO-41464,Brightway Shopfitting,2026-11-21,MCB-3P63,10
+SO-26026,,Two Rivers Property Care,2026-11-21,GPO-3G,25
+SO-26026,,Two Rivers Property Care,2026-11-21,SKT-15,25
+SO-26027,,Rapid Response Electrical,2026-11-22,GLD-32,2
+SO-26027,,Rapid Response Electrical,2026-11-22,GPO-2G,25
+SO-26027,,Rapid Response Electrical,2026-11-22,MB-6G,15
+SO-26027,,Rapid Response Electrical,2026-11-22,RCBO-20D,2
+SO-26027,,Rapid Response Electrical,2026-11-22,LED-B1500-30,4
+SO-26028,,Golden Bridge Trading 金橋貿易,2026-11-23,MISC-222,10
+SO-26028,,Golden Bridge Trading 金橋貿易,2026-11-23,SKT-10,50
+SO-26028,,Golden Bridge Trading 金橋貿易,2026-11-23,ANC-880,1
+SO-26028,,Golden Bridge Trading 金橋貿易,2026-11-23,SAD-25,3
+SO-26028,,Golden Bridge Trading 金橋貿易,2026-11-23,DB-04,1
+SO-26029,PO-81769,Rapid Response Electrical,2026-11-24,SOL-6-100,5
+SO-26029,PO-81769,Rapid Response Electrical,2026-11-24,MCB-2P06,10
+SO-26029,PO-81769,Rapid Response Electrical,2026-11-24,JB-55-150,2
+SO-26029,PO-81769,Rapid Response Electrical,2026-11-24,MB-6G,15
+SO-26030,PO-17864,Northgate Electrical Contractors,2026-11-25,TPS-4-100,3
+SO-26030,PO-17864,Northgate Electrical Contractors,2026-11-25,LED-B600-40,6
+SO-26030,PO-17864,Northgate Electrical Contractors,2026-11-25,RCD-40-100,2
+SO-26030,PO-17864,Northgate Electrical Contractors,2026-11-25,TIE-100-B,25
+SO-26030,PO-17864,Northgate Electrical Contractors,2026-11-25,JB-55-200,2
+SO-26031,,Coastline Solar Installers,2026-11-25,DB-04,10
+SO-26031,,Coastline Solar Installers,2026-11-25,CPL-32,5
+SO-26032,PO-98421,Parkside Strata Services,2026-11-26,LUG-16,2
+SO-26032,PO-98421,Parkside Strata Services,2026-11-26,WP-GPO1,6
+SO-26032,PO-98421,Parkside Strata Services,2026-11-26,ADP-M20,10
+SO-26032,PO-98421,Parkside Strata Services,2026-11-26,MCB-2P50,2
+SO-26032,PO-98421,Parkside Strata Services,2026-11-26,TIE-300-B,25
+SO-26033,PO-92729,Wattle Grove Maintenance,2026-11-27,CPL-32,10
+SO-26033,PO-92729,Wattle Grove Maintenance,2026-11-27,TIE-300-N,5
+SO-26033,PO-92729,Wattle Grove Maintenance,2026-11-27,CPL-20,5
+SO-26034,,Lucky Star Kitchens 福星廚櫃,2026-11-28,DB-08,5
+SO-26034,,Lucky Star Kitchens 福星廚櫃,2026-11-28,LUG-35,10
+SO-26035,PO-28089,Northgate Electrical Contractors,2026-11-28,TPS-4-100,5
+SO-26035,PO-28089,Northgate Electrical Contractors,2026-11-28,LED-D07-40,8
+SO-26036,PO-14227,Two Rivers Property Care,2026-11-29,TAPE-RED,10
+SO-26036,PO-14227,Two Rivers Property Care,2026-11-29,SOL-4-100,3

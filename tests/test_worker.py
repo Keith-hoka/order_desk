@@ -132,3 +132,24 @@ def test_run_forever_survives_a_queue_outage() -> None:
 
     assert alive
     assert queue.list_recent("org-a")[0].status == SUCCEEDED
+
+
+def test_a_failure_that_cannot_succeed_is_not_retried() -> None:
+    """A truncated or refused model answer costs the same again on every
+    retry and ends the same way."""
+    from order_desk.jobs.queue import PermanentFailure
+
+    class Hopeless(PermanentFailure):
+        pass
+
+    def never(job):
+        raise Hopeless("the model's answer was cut off")
+
+    worker, queue = _worker({"never": never})
+    queue.enqueue("org-a", "never", {})
+
+    worker.run_once()
+
+    job = queue.list_recent("org-a")[0]
+    assert (job.status, job.attempts) == (FAILED, 1)
+    assert "cut off" in job.last_error

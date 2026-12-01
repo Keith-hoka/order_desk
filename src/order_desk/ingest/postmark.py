@@ -17,15 +17,16 @@ KEPT_HEADERS = ("message-id", "in-reply-to", "references")
 
 def postmark_to_raw(payload: dict) -> bytes:
     """Raises ValueError when the payload is not an email: no RawEmail, and no
-    sender with a body."""
+    sender with a body or an attachment."""
     raw_email = payload.get("RawEmail")
     # JSON text cannot carry 8-bit mail (GBK, Big5): such a RawEmail arrives
     # already damaged, so only a pure-ASCII one is the original
     if raw_email and raw_email.isascii():
         return raw_email.encode()
     text, html = payload.get("TextBody") or "", payload.get("HtmlBody") or ""
-    if not payload.get("From") or not (text or html):
-        raise ValueError("not an inbound email: it needs From and a text or HTML body")
+    attachments = payload.get("Attachments") or []
+    if not payload.get("From") or not (text or html or attachments):
+        raise ValueError("not an inbound email: it needs From and a body or an attachment")
 
     msg = EmailMessage()
     for field in ("From", "To", "Subject", "Date"):
@@ -42,8 +43,8 @@ def postmark_to_raw(payload: dict) -> bytes:
         if html:
             msg.add_alternative(html, subtype="html")
     else:
-        msg.set_content(html, subtype="html")
-    for attachment in payload.get("Attachments") or []:
+        msg.set_content(html, subtype="html")  # empty when the order is all attachment
+    for attachment in attachments:
         maintype, _, subtype = attachment["ContentType"].partition("/")
         if maintype in ("message", "multipart"):
             # the email library would re-parse these instead of keeping the bytes

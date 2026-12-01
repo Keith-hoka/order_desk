@@ -1,0 +1,226 @@
+Item Code,Description,UOM,Min Qty,Max Qty,Sell Price
+MCB-1P06,6A single pole MCB 6kA,each,1,400,10.06
+MCB-1P10,10A single pole MCB 6kA,each,1,400,10.50
+MCB-1P16,16A single pole MCB 6kA,each,1,400,11.16
+MCB-1P20,20A single pole MCB 6kA,each,1,400,11.60
+MCB-1P25,25A single pole MCB 6kA,each,1,400,12.15
+MCB-1P32,32A single pole MCB 6kA,each,1,400,12.92
+MCB-1P40,40A single pole MCB 6kA,each,1,400,13.80
+MCB-1P50,50A single pole MCB 6kA,each,1,400,14.90
+MCB-1P63,63A single pole MCB 6kA,each,1,400,16.33
+MCB-2P06,6A double pole MCB 6kA,each,1,400,13.06
+MCB-2P10,10A double pole MCB 6kA,each,1,400,13.50
+MCB-2P16,16A double pole MCB 6kA,each,1,400,14.16
+MCB-2P20,20A double pole MCB 6kA,each,1,400,14.60
+MCB-2P25,25A double pole MCB 6kA,each,1,400,15.15
+MCB-2P32,32A double pole MCB 6kA,each,1,400,15.92
+MCB-2P40,40A double pole MCB 6kA,each,1,400,16.80
+MCB-2P50,50A double pole MCB 6kA,each,1,400,17.90
+MCB-2P63,63A double pole MCB 6kA,each,1,400,19.33
+MCB-3P06,6A three pole MCB 6kA,each,1,400,16.06
+MCB-3P10,10A three pole MCB 6kA,each,1,400,16.50
+MCB-3P16,16A three pole MCB 6kA,each,1,400,17.16
+MCB-3P20,20A three pole MCB 6kA,each,1,400,17.60
+MCB-3P25,25A three pole MCB 6kA,each,1,400,18.15
+MCB-3P32,32A three pole MCB 6kA,each,1,400,18.92
+MCB-3P40,40A three pole MCB 6kA,each,1,400,19.80
+MCB-3P50,50A three pole MCB 6kA,each,1,400,20.90
+MCB-3P63,63A three pole MCB 6kA,each,1,400,22.33
+RCD-25-30,25A 30mA RCD 2 pole,each,1,400,45.50
+RCD-25-100,25A 100mA RCD 2 pole,each,1,400,45.50
+RCD-40-30,40A 30mA RCD 2 pole,each,1,400,50.00
+RCD-40-100,40A 100mA RCD 2 pole,each,1,400,50.00
+RCD-63-30,63A 30mA RCD 2 pole,each,1,400,56.90
+RCD-63-100,63A 100mA RCD 2 pole,each,1,400,56.90
+TPS-1-100,1.0mm twin and earth cable 100m,roll,1,400,83.00
+SDI-1-100,1.0mm single core building wire 100m,roll,1,400,38.00
+TPS-15-100,1.5mm twin and earth cable 100m,roll,1,400,98.50
+SDI-15-100,1.5mm single core building wire 100m,roll,1,400,45.00
+TPS-25-100,2.5mm twin and earth cable 100m,roll,1,400,129.50
+SDI-25-100,2.5mm single core building wire 100m,roll,1,400,59.00
+TPS-4-100,4.0mm twin and earth cable 100m,roll,1,400,176.00
+SDI-4-100,4.0mm single core building wire 100m,roll,1,400,80.00
+TPS-6-100,6.0mm twin and earth cable 100m,roll,1,400,238.00
+SDI-6-100,6.0mm single core building wire 100m,roll,1,400,108.00
+TPS-10-100,10mm twin and earth cable 100m,roll,1,400,362.00
+SDI-10-100,10mm single core building wire 100m,roll,1,400,164.00
+TPS-16-100,16mm twin and earth cable 100m,roll,1,400,548.00
+SDI-16-100,16mm single core building wire 100m,roll,1,400,248.00
+CON-R16,16mm rigid conduit 4m grey,length,10,4000,4.02
+CON-F16,16mm flexible corrugated conduit 25m,roll,1,400,28.40
+CPL-16,16mm conduit coupling,bag,1,400,4.00
+SAD-16,16mm conduit saddle,bag,1,400,3.24
+ELB-16,16mm conduit elbow 90 degree,bag,1,400,5.22
+CON-R20,20mm rigid conduit 4m grey,length,10,4000,4.50
+CON-F20,20mm flexible corrugated conduit 25m,roll,1,400,32.00
+CPL-20,20mm conduit coupling,bag,1,400,4.20
+SAD-20,20mm conduit saddle,bag,1,400,3.40
+ELB-20,20mm conduit elbow 90 degree,bag,1,400,5.50
+CON-R25,25mm rigid conduit 4m grey,length,10,4000,5.10
+CON-F25,25mm flexible corrugated conduit 25m,roll,1,400,36.50
+CPL-25,25mm conduit coupling,bag,1,400,4.45
+SAD-25,25mm conduit saddle,bag,1,400,3.60
+ELB-25,25mm conduit elbow 90 degree,bag,1,400,5.85
+CON-R32,32mm rigid conduit 4m grey,length,10,4000,5.94
+CON-F32,32mm flexible corrugated conduit 25m,roll,1,400,42.80
+CPL-32,32mm conduit coupling,bag,1,400,4.80
+SAD-32,32mm conduit saddle,bag,1,400,3.88
+ELB-32,32mm conduit elbow 90 degree,bag,1,400,6.34
+CON-R40,40mm rigid conduit 4m grey,length,10,4000,6.90
+CON-F40,40mm flexible corrugated conduit 25m,roll,1,400,50.00
+CPL-40,40mm conduit coupling,bag,1,400,5.20
+SAD-40,40mm conduit saddle,bag,1,400,4.20
+ELB-40,40mm conduit elbow 90 degree,bag,1,400,6.90
+CON-R50,50mm rigid conduit 4m grey,length,10,4000,8.10
+CON-F50,50mm flexible corrugated conduit 25m,roll,1,400,59.00
+CPL-50,50mm conduit coupling,bag,1,400,5.70
+SAD-50,50mm conduit saddle,bag,1,400,4.60
+ELB-50,50mm conduit elbow 90 degree,bag,1,400,7.60
+LED-B600-30,LED batten 600mm 20W 3000K,each,2,800,22.40
+LED-B600-40,LED batten 600mm 20W 4000K,each,2,800,22.40
+LED-B600-60,LED batten 600mm 20W 6000K,each,2,800,22.40
+LED-B1200-30,LED batten 1200mm 40W 3000K,each,2,800,30.80
+LED-B1200-40,LED batten 1200mm 40W 4000K,each,2,800,30.80
+LED-B1200-60,LED batten 1200mm 40W 6000K,each,2,800,30.80
+LED-B1500-30,LED batten 1500mm 60W 3000K,each,2,800,39.20
+LED-B1500-40,LED batten 1500mm 60W 4000K,each,2,800,39.20
+LED-B1500-60,LED batten 1500mm 60W 6000K,each,2,800,39.20
+LED-D07-30,LED downlight 7W 90mm cutout 3000K,each,4,1600,8.70
+LED-D07-40,LED downlight 7W 90mm cutout 4000K,each,4,1600,8.70
+LED-D10-30,LED downlight 10W 90mm cutout 3000K,each,4,1600,10.20
+LED-D10-40,LED downlight 10W 90mm cutout 4000K,each,4,1600,10.20
+LED-D13-30,LED downlight 13W 90mm cutout 3000K,each,4,1600,11.70
+LED-D13-40,LED downlight 13W 90mm cutout 4000K,each,4,1600,11.70
+SWT-1G,1 gang wall switch 10A white,each,5,2000,5.20
+GPO-1G,1 gang power point 10A white,each,5,2000,8.30
+SWT-2G,2 gang wall switch 10A white,each,5,2000,7.00
+GPO-2G,2 gang power point 10A white,each,5,2000,10.70
+SWT-3G,3 gang wall switch 10A white,each,5,2000,8.80
+GPO-3G,3 gang power point 10A white,each,5,2000,13.10
+SWT-4G,4 gang wall switch 10A white,each,5,2000,10.60
+GPO-4G,4 gang power point 10A white,each,5,2000,15.50
+JB-55-100,junction box IP55 100x100x70mm,each,2,800,13.50
+JB-55-150,junction box IP55 150x110x70mm,each,2,800,17.00
+JB-55-200,junction box IP55 200x150x100mm,each,2,800,20.50
+JB-55-300,junction box IP55 300x220x120mm,each,2,800,27.50
+JB-66-100,junction box IP66 100x100x70mm,each,2,800,13.50
+JB-66-150,junction box IP66 150x110x70mm,each,2,800,17.00
+JB-66-200,junction box IP66 200x150x100mm,each,2,800,20.50
+JB-66-300,junction box IP66 300x220x120mm,each,2,800,27.50
+TIE-100-B,cable tie 100mm x 2.5mm black bag of 100,bag,5,2000,3.10
+TIE-100-N,cable tie 100mm x 2.5mm natural bag of 100,bag,5,2000,3.10
+TIE-150-B,cable tie 150mm x 3.6mm black bag of 100,bag,5,2000,3.70
+TIE-150-N,cable tie 150mm x 3.6mm natural bag of 100,bag,5,2000,3.70
+TIE-200-B,cable tie 200mm x 4.8mm black bag of 100,bag,5,2000,4.30
+TIE-200-N,cable tie 200mm x 4.8mm natural bag of 100,bag,5,2000,4.30
+TIE-300-B,cable tie 300mm x 4.8mm black bag of 100,bag,5,2000,5.50
+TIE-300-N,cable tie 300mm x 4.8mm natural bag of 100,bag,5,2000,5.50
+TIE-370-B,cable tie 370mm x 7.6mm black bag of 100,bag,5,2000,6.34
+TIE-370-N,cable tie 370mm x 7.6mm natural bag of 100,bag,5,2000,6.34
+ISO-20,20A rotary isolator IP66,each,1,400,31.00
+ISO-32,32A rotary isolator IP66,each,1,400,37.00
+ISO-40,40A rotary isolator IP66,each,1,400,41.00
+ISO-63,63A rotary isolator IP66,each,1,400,52.50
+DB-04,4 way surface distribution board,each,1,400,51.60
+DB-06,6 way surface distribution board,each,1,400,60.40
+DB-08,8 way surface distribution board,each,1,400,69.20
+DB-12,12 way surface distribution board,each,1,400,86.80
+DB-18,18 way surface distribution board,each,1,400,113.20
+DB-24,24 way surface distribution board,each,1,400,139.60
+GLD-20,20mm cable gland nylon IP68,bag,1,400,10.80
+GLD-25,25mm cable gland nylon IP68,bag,1,400,11.80
+GLD-32,32mm cable gland nylon IP68,bag,1,400,13.20
+LUG-6,6mm2 copper cable lug M8 bag of 25,bag,1,400,11.10
+LUG-10,10mm2 copper cable lug M8 bag of 25,bag,1,400,13.50
+LUG-16,16mm2 copper cable lug M8 bag of 25,bag,1,400,17.10
+LUG-25,25mm2 copper cable lug M8 bag of 25,bag,1,400,22.50
+LUG-35,35mm2 copper cable lug M8 bag of 25,bag,1,400,28.50
+TAPE-RED,PVC insulation tape 18mm x 20m red,roll,10,4000,1.35
+TAPE-BLA,PVC insulation tape 18mm x 20m black,roll,10,4000,1.35
+TAPE-BLU,PVC insulation tape 18mm x 20m blue,roll,10,4000,1.35
+TAPE-GRE,PVC insulation tape 18mm x 20m green,roll,10,4000,1.35
+TAPE-WHI,PVC insulation tape 18mm x 20m white,roll,10,4000,1.35
+EXT-02,extension lead 10A 2m,each,2,800,10.70
+EXT-03,extension lead 10A 3m,each,2,800,12.30
+EXT-05,extension lead 10A 5m,each,2,800,15.50
+EXT-10,extension lead 10A 10m,each,2,800,23.50
+PLG-10,10A 3 pin plug top clear,each,5,2000,4.30
+SKT-10,10A 3 pin extension socket clear,each,5,2000,4.80
+PLG-15,15A 3 pin plug top clear,each,5,2000,4.90
+SKT-15,15A 3 pin extension socket clear,each,5,2000,5.40
+PLG-20,20A 3 pin plug top clear,each,5,2000,5.50
+SKT-20,20A 3 pin extension socket clear,each,5,2000,6.00
+DUCT-2516,cable duct 25x16mm 4m white,length,5,2000,7.15
+DUCT-4025,cable duct 40x25mm 4m white,length,5,2000,8.80
+DUCT-5050,cable duct 50x50mm 4m white,length,5,2000,9.90
+DUCT-10050,cable duct 100x50mm 4m white,length,5,2000,15.40
+ORG-3C15,1.5mm 3 core and earth orange circular 100m,roll,1,400,154.00
+ORG-3C25,2.5mm 3 core and earth orange circular 100m,roll,1,400,198.00
+ORG-3C40,4.0mm 3 core and earth orange circular 100m,roll,1,400,264.00
+ORG-3C60,6.0mm 3 core and earth orange circular 100m,roll,1,400,352.00
+ORG-3C10,10mm 3 core and earth orange circular 100m,roll,1,400,528.00
+ORG-3C16,16mm 3 core and earth orange circular 100m,roll,1,400,792.00
+ORG-4C15,1.5mm 4 core and earth orange circular 100m,roll,1,400,176.00
+ORG-4C25,2.5mm 4 core and earth orange circular 100m,roll,1,400,234.67
+ORG-4C40,4.0mm 4 core and earth orange circular 100m,roll,1,400,322.67
+ORG-4C60,6.0mm 4 core and earth orange circular 100m,roll,1,400,440.00
+ORG-4C10,10mm 4 core and earth orange circular 100m,roll,1,400,674.67
+ORG-4C16,16mm 4 core and earth orange circular 100m,roll,1,400,1026.67
+RCBO-10C,10A RCBO 30mA C curve 1 pole,each,1,400,31.00
+RCBO-10D,10A RCBO 30mA D curve 1 pole,each,1,400,31.00
+RCBO-16C,16A RCBO 30mA C curve 1 pole,each,1,400,33.40
+RCBO-16D,16A RCBO 30mA D curve 1 pole,each,1,400,33.40
+RCBO-20C,20A RCBO 30mA C curve 1 pole,each,1,400,35.00
+RCBO-20D,20A RCBO 30mA D curve 1 pole,each,1,400,35.00
+RCBO-32C,32A RCBO 30mA C curve 1 pole,each,1,400,39.80
+RCBO-32D,32A RCBO 30mA D curve 1 pole,each,1,400,39.80
+LN-M16,M16 locknut nylon bag of 50,bag,1,400,4.20
+ADP-M16,M16 plain to screwed adaptor bag of 20,bag,1,400,5.60
+LN-M20,M20 locknut nylon bag of 50,bag,1,400,4.20
+ADP-M20,M20 plain to screwed adaptor bag of 20,bag,1,400,5.60
+LN-M25,M25 locknut nylon bag of 50,bag,1,400,4.20
+ADP-M25,M25 plain to screwed adaptor bag of 20,bag,1,400,5.60
+LN-M32,M32 locknut nylon bag of 50,bag,1,400,4.20
+ADP-M32,M32 plain to screwed adaptor bag of 20,bag,1,400,5.60
+ANC-640,6mm x 40mm nylon anchor bag of 100,bag,1,400,5.90
+ANC-660,6mm x 60mm nylon anchor bag of 100,bag,1,400,6.30
+ANC-680,6mm x 80mm nylon anchor bag of 100,bag,1,400,6.70
+ANC-840,8mm x 40mm nylon anchor bag of 100,bag,1,400,6.50
+ANC-860,8mm x 60mm nylon anchor bag of 100,bag,1,400,6.90
+ANC-880,8mm x 80mm nylon anchor bag of 100,bag,1,400,7.30
+ANC-1040,10mm x 40mm nylon anchor bag of 100,bag,1,400,7.10
+ANC-1060,10mm x 60mm nylon anchor bag of 100,bag,1,400,7.50
+ANC-1080,10mm x 80mm nylon anchor bag of 100,bag,1,400,7.90
+ANC-1240,12mm x 40mm nylon anchor bag of 100,bag,1,400,7.70
+ANC-1260,12mm x 60mm nylon anchor bag of 100,bag,1,400,8.10
+ANC-1280,12mm x 80mm nylon anchor bag of 100,bag,1,400,8.50
+FLD-010,LED floodlight 10W IP65 5000K,each,1,400,18.20
+FLD-020,LED floodlight 20W IP65 5000K,each,1,400,24.40
+FLD-030,LED floodlight 30W IP65 5000K,each,1,400,30.60
+FLD-050,LED floodlight 50W IP65 5000K,each,1,400,43.00
+FLD-100,LED floodlight 100W IP65 5000K,each,1,400,74.00
+FLD-150,LED floodlight 150W IP65 5000K,each,1,400,105.00
+SOL-4-30,4mm solar DC cable twin 30m,roll,1,400,82.00
+SOL-6-30,6mm solar DC cable twin 30m,roll,1,400,94.00
+SOL-4-50,4mm solar DC cable twin 50m,roll,1,400,100.00
+SOL-6-50,6mm solar DC cable twin 50m,roll,1,400,112.00
+SOL-4-100,4mm solar DC cable twin 100m,roll,1,400,145.00
+SOL-6-100,6mm solar DC cable twin 100m,roll,1,400,157.00
+WP-GPO1,weatherproof power point IP53 1 outlet,each,2,800,18.50
+MB-1G,1 gang mounting block 34mm white,each,5,2000,2.20
+WP-GPO2,weatherproof power point IP53 2 outlet,each,2,800,24.00
+MB-2G,2 gang mounting block 34mm white,each,5,2000,3.00
+WP-GPO4,weatherproof power point IP53 4 outlet,each,2,800,35.00
+MB-4G,4 gang mounting block 34mm white,each,5,2000,4.60
+WP-GPO6,weatherproof power point IP53 6 outlet,each,2,800,46.00
+MB-6G,6 gang mounting block 34mm white,each,5,2000,6.20
+MISC-215,smoke alarm 240V photoelectric,each,1,400,28.50
+MISC-216,exhaust fan 250mm ceiling,each,1,400,46.00
+MISC-217,doorbell transformer 8V,each,1,400,17.90
+MISC-218,sensor light twin spot LED,each,1,400,39.00
+MISC-219,emergency exit sign LED,each,1,400,64.00
+MISC-220,bulkhead light LED 20W IP65,each,1,400,31.50
+MISC-221,time clock 24 hour DIN rail,each,1,400,27.00
+MISC-222,contactor 25A 2 pole 240V coil,each,1,400,33.40
+MISC-223,surge diverter 40kA single phase,each,1,400,58.00
+MISC-224,earth stake 1.4m copper clad,each,1,400,12.60

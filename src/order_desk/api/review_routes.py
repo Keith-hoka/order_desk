@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import re
 import secrets
+import uuid
+from email.message import EmailMessage
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from order_desk.api.auth import Principal, require_auth
 from order_desk.api.job_routes import job_out
-from order_desk.api.org_settings import DomainTaken
+from order_desk.api.master_import import parse_customers, parse_products, table_of
+from order_desk.api.org_settings import ClaimChanged, DomainTaken
 from order_desk.api.review_models import (
+    AliasRef,
     AuditEventOut,
     ExtractRequest,
     FieldFlagOut,
@@ -22,46 +28,39 @@ from order_desk.api.review_models import (
     JobOut,
     MailboxSettingIn,
     MailboxSettingOut,
+    MasterImport,
+    PicksIn,
     ReviewAction,
     ReviewItemOut,
     SsoDomain,
     SsoDomainStatus,
+    UploadRequest,
     WebhookSettingIn,
     WebhookSettingOut,
 )
 from order_desk.api.scopes import require_scope
 from order_desk.api.tenancy import DEMO_ORG_ID
 from order_desk.flywheel.corrections import apply_edits
-from order_desk.ingest.source import ImapSource
-from order_desk.ingest.standardize import message_key
-from order_desk.jobs.handlers import INBOX_PULL_LIMIT
-from order_desk.review.priority import ReviewItem, ReviewStatus
-
-REQUIRED_FIELDS = (
-    "customer_po_text",
-    "delivery_address_text",
-    "buyer_name_text",
-    "requested_date_text",
+from order_desk.ingest.attachments import (
+    CSV,
+    MAX_FILE_BYTES,
+    MAX_TABLE_ROWS,
+    PDF,
+    XLSX,
+    attachment_at,
+    table_rows,
 )
-
-
-def _missing_required_fields(extraction: dict) -> list[str]:
-    """Field paths still empty after the reviewer's corrections.
-
-    An approve is a claim that the order is complete; every header field and
-    every remaining line's product and quantity must be filled to make it, and
-    an order with no lines at all is not an order.
-    """
-    missing = [f for f in REQUIRED_FIELDS if not extraction.get(f)]
-    if not extraction.get("line_items"):
-        missing.append("line_items")
-    for i, li in enumerate(extraction.get("line_items", [])):
-        if not li.get("product_text"):
-            missing.append(f"line_items.{i}.product_text")
-        if li.get("quantity") in (None, ""):
-            missing.append(f"line_items.{i}.quantity")
-    return missing
-
+from order_desk.ingest.source import ImapSource
+from order_desk.ingest.standardize import email_date, message_key
+from order_desk.jobs.handlers import INBOX_PULL_LIMIT
+from order_desk.review.priority import ReviewItem, ReviewStatus, sort_queue
+from order_desk.review.resolution import (
+    PUBLIC_MAIL_DOMAINS,
+    approve_blockers,
+    learn_from_approval,
+    own_domains,
+    resolve_item,
+)
 
 review_router = APIRouter(prefix="/exceptions")
 org_router = APIRouter(prefix="/org")
@@ -137,9 +136,11 @@ def get_mailbox(
         return MailboxSettingOut(
             configured=True, host=mb["host"], address=mb["address"], source="org"
         )
-    # reflect the server-wide fallback the Extract endpoint would actually use
+    # reflect the server's own mailbox (IMAP_* environment), which is the
+    # operator's and so the demo org's alone
     env = request.app.state.settings
-    if env.imap_host and env.imap_username and env.imap_password:
+    is_demo = (_org_of(principal) or DEMO_ORG_ID) == DEMO_ORG_ID
+    if is_demo and env.imap_host and env.imap_username and env.imap_password:
         return MailboxSettingOut(
             configured=True, host=env.imap_host, address=env.imap_username, source="server"
         )
@@ -176,22 +177,6 @@ def set_mailbox(
 
 
 _DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
-# anyone can hold an address at these, so a claim would let strangers in
-PUBLIC_MAIL_DOMAINS = frozenset(
-    {
-        "gmail.com",
-        "googlemail.com",
-        "outlook.com",
-        "hotmail.com",
-        "live.com",
-        "yahoo.com",
-        "icloud.com",
-        "qq.com",
-        "foxmail.com",
-        "163.com",
-        "126.com",
-    }
-)
 TXT_PREFIX = "_order-desk-verify"
 
 
@@ -219,6 +204,99 @@ def _claim_out(claim, is_admin: bool) -> SsoDomainStatus:
 
 def _is_admin(principal: Principal | None) -> bool:
     return principal is None or principal.has_scope("org:admin")
+
+
+@org_router.get("/products")
+def search_products(
+    request: Request, q: str = "", principal: Principal | None = Depends(require_auth)
+) -> list[dict]:
+    """The caller's org's products whose code or name contains `q`: the
+    picker's search."""
+    org_id = _org_of(principal) or DEMO_ORG_ID
+    found = request.app.state.master.search_products(org_id, q)
+    return [{"sku": p.sku, "name": p.name, "unit": p.unit} for p in found]
+
+
+def _table(req: MasterImport) -> list[list[str]]:
+    try:
+        return table_of(req.name, base64.b64decode(req.content_base64, validate=True))
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@org_router.post("/products/import")
+def import_products(
+    req: MasterImport,
+    request: Request,
+    principal: Principal | None = Depends(require_scope("org:admin")),
+) -> dict:
+    """Load the org's products from a .xlsx or .csv: upsert by code; rows that
+    cannot be used come back with their reason. Products missing from the file
+    are deactivated only when asked."""
+    org_id = _org_of(principal) or DEMO_ORG_ID
+    master = request.app.state.master
+    products, rejected = parse_products(_table(req), req.mapping)
+    master.upsert_products(org_id, products)
+    deactivated = 0
+    if req.deactivate_missing and products:
+        deactivated = master.deactivate_missing(org_id, {p.sku for p in products})
+    result = {"imported": len(products), "rejected": rejected, "deactivated": deactivated}
+    detail = {"file": req.name, **result, "rejected": len(rejected)}
+    _audit(request, principal, "master.products.imported", detail=detail)
+    return result
+
+
+@org_router.post("/customers/import")
+def import_customers(
+    req: MasterImport,
+    request: Request,
+    principal: Principal | None = Depends(require_scope("org:admin")),
+) -> dict:
+    org_id = _org_of(principal) or DEMO_ORG_ID
+    customers, rejected = parse_customers(_table(req), req.mapping)
+    request.app.state.master.upsert_customers(org_id, customers)
+    result = {"imported": len(customers), "rejected": rejected}
+    detail = {"file": req.name, "imported": len(customers), "rejected": len(rejected)}
+    _audit(request, principal, "master.customers.imported", detail=detail)
+    return result
+
+
+@org_router.get("/aliases")
+def list_aliases(
+    request: Request, principal: Principal | None = Depends(require_scope("org:admin"))
+) -> list[dict]:
+    """What the org has taught the resolver: mention -> SKU, per customer."""
+    aliases = request.app.state.master.aliases(_org_of(principal) or DEMO_ORG_ID)
+    return [
+        {
+            "mention": a.mention,
+            "sku": a.sku,
+            "customer_code": a.customer_code,
+            "source": a.source,
+            "uses": a.uses,
+        }
+        for a in aliases
+    ]
+
+
+@org_router.delete("/aliases")
+def delete_alias(
+    req: AliasRef,
+    request: Request,
+    principal: Principal | None = Depends(require_scope("org:admin")),
+) -> dict:
+    org_id = _org_of(principal) or DEMO_ORG_ID
+    request.app.state.master.delete_alias(org_id, req.mention, req.customer_code)
+    _audit(request, principal, "master.alias.deleted", detail=req.model_dump())
+    return {"deleted": req.mention}
+
+
+@org_router.get("/customers")
+def list_customers(
+    request: Request, principal: Principal | None = Depends(require_auth)
+) -> list[dict]:
+    customers = request.app.state.master.list_customers(_org_of(principal) or DEMO_ORG_ID)
+    return [{"code": c.code, "name": c.name} for c in customers]
 
 
 @org_router.get("/sso-domain", response_model=SsoDomainStatus)
@@ -275,7 +353,13 @@ def verify_sso_domain(
                 status_code=409, detail=f"the TXT record at {name} does not hold the value yet"
             )
         try:
-            settings.verify_sso_claim(org_id)
+            # only the claim the lookup was made for: one swapped in while DNS
+            # was being asked has proven nothing
+            settings.verify_sso_claim(org_id, proven=claim)
+        except ClaimChanged as exc:
+            raise HTTPException(
+                status_code=409, detail="the claim changed while it was being checked; verify again"
+            ) from exc
         except DomainTaken as exc:
             raise HTTPException(
                 status_code=409, detail=f"{claim.domain} is held by another organisation"
@@ -347,7 +431,29 @@ def _to_out(item: ReviewItem) -> ReviewItemOut:
         status=item.status,
         edits=item.edits,
         fulfillment=FulfillmentOut(**item.fulfillment) if item.fulfillment else None,
+        checks=item.checks,
+        documents=item.documents,
+        sender=item.sender,
+        picks=item.picks,
+        resolution=item.resolution,
+        blockers=approve_blockers(item),
     )
+
+
+def _resolve(request: Request, item: ReviewItem) -> None:
+    """Resolve the item's customer and SKUs against its org's master."""
+    state = request.app.state
+    resolve_item(item, state.master, own_domains(state, item.org_id))
+
+
+def _resolved(request: Request, items: list[ReviewItem]) -> list[ReviewItem]:
+    """Items as listed: one not resolved yet (a seed item, an item from before
+    the master existed) is resolved on the way out, so every item shows its
+    customer and SKUs."""
+    for item in items:
+        if item.resolution is None and (item.extraction is not None or item.edits):
+            _resolve(request, item)
+    return items
 
 
 def _org_of(principal: Principal | None) -> str | None:
@@ -360,7 +466,8 @@ def list_exceptions(
     request: Request, principal: Principal | None = Depends(require_auth)
 ) -> list[ReviewItemOut]:
     store = _get_store(request)
-    return [_to_out(it) for it in store.list_items(org_id=_org_of(principal))]
+    items = _resolved(request, store.list_items(org_id=_org_of(principal)))
+    return [_to_out(it) for it in sort_queue(items)]
 
 
 def _require_extractor(request: Request) -> None:
@@ -434,8 +541,14 @@ def extract_inbox(
         return queued
     if org_mb_ok and (not address or address == org_mb["address"].lower()):
         which = "org"  # the org's mailbox, configured in /settings
-    elif settings.imap_host and settings.imap_username and settings.imap_password:
-        # server-wide fallback (IMAP_* environment)
+    elif (
+        org_id == DEMO_ORG_ID
+        and settings.imap_host
+        and settings.imap_username
+        and settings.imap_password
+    ):
+        # the server's own mailbox (IMAP_* environment): the operator's, so the
+        # demo org's alone -- any other org would be pulling someone else's mail
         if address and address != settings.imap_username.lower():
             raise HTTPException(
                 status_code=400,
@@ -465,8 +578,103 @@ def delete_exception(
     if SEED_ID.fullmatch(item.id):
         raise HTTPException(status_code=403, detail="seed items cannot be deleted")
     store.delete_item(item_id)
+    if item.inbound_id:
+        # the stored message goes with it: the item was its only use
+        request.app.state.jobs.delete_email(item.inbound_id)
     _audit(request, principal, "item.deleted", item_id, {"subject": item.subject}, item.org_id)
     return {"deleted": item_id}
+
+
+MAX_UPLOAD_FILES = 10
+# the same ceiling as an inbound email, attachments included
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+@review_router.post("/upload", response_model=JobOut, status_code=202)
+def upload_documents(
+    req: UploadRequest, request: Request, principal: Principal | None = Depends(require_auth)
+) -> JobOut:
+    """Queue uploaded documents as one inbound message.
+
+    This is how an order that never was an email gets in: a PDF saved from a
+    portal, a photo of a handwritten note, a screenshot of a chat. The files
+    become the attachments of a message in the org's inbox and go through the
+    same job as any other email.
+    """
+    _require_extractor(request)
+    if not req.files or len(req.files) > MAX_UPLOAD_FILES:
+        raise HTTPException(status_code=400, detail=f"upload 1 to {MAX_UPLOAD_FILES} files")
+    actor = _actor(principal)
+    msg = EmailMessage()
+    msg["Subject"] = "Uploaded: " + ", ".join(f.name for f in req.files)
+    msg["From"] = actor
+    msg["Message-ID"] = f"<upload-{uuid.uuid4().hex}@order-desk>"
+    msg.set_content(req.note)
+    for file in req.files:
+        try:
+            data = base64.b64decode(file.content_base64, validate=True)
+        except binascii.Error as exc:
+            raise HTTPException(status_code=400, detail=f"{file.name} is not valid base64") from exc
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(status_code=413, detail=f"{file.name} is over 10 MB")
+        msg.add_attachment(data, maintype="application", subtype="octet-stream", filename=file.name)
+    raw = msg.as_bytes()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="the files are over 25 MB together")
+    org_id = _org_of(principal) or DEMO_ORG_ID
+    job = request.app.state.jobs.enqueue_email(org_id, msg["Message-ID"], "upload", raw, actor)
+    return job_out(job)
+
+
+def _attachment(request: Request, principal: Principal | None, item_id: str, index: int):
+    """The attachment, for a caller who may see the item it belongs to."""
+    item = _get_store(request).get_item(item_id, org_id=_org_of(principal))
+    email = request.app.state.jobs.get_email(item.inbound_id) if item and item.inbound_id else None
+    attachment = attachment_at(email.raw, index) if email else None
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="attachment not found")
+    return attachment
+
+
+@review_router.get("/{item_id}/attachments/{index}")
+def get_attachment(
+    item_id: str,
+    index: int,
+    request: Request,
+    principal: Principal | None = Depends(require_auth),
+) -> Response:
+    """One attachment's bytes. It is untrusted content: the type is the one
+    sniffed from the bytes, the browser is told not to second-guess it, and it
+    is sandboxed -- only PDFs and images are shown in place."""
+    attachment = _attachment(request, principal, item_id, index)
+    shown = attachment.media_type == PDF or attachment.media_type.startswith("image/")
+    filename = attachment.filename.encode("ascii", "replace").decode().replace('"', "")
+    return Response(
+        content=attachment.data,
+        media_type=attachment.media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox; default-src 'none'",
+            "Content-Disposition": f'{"inline" if shown else "attachment"}; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@review_router.get("/{item_id}/attachments/{index}/table")
+def get_attachment_table(
+    item_id: str,
+    index: int,
+    request: Request,
+    principal: Principal | None = Depends(require_auth),
+) -> dict:
+    """A spreadsheet's or CSV's cells, for the review screen to draw."""
+    attachment = _attachment(request, principal, item_id, index)
+    if attachment.media_type not in (XLSX, CSV):
+        raise HTTPException(status_code=400, detail="not a spreadsheet")
+    if len(attachment.data) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="the file is over 10 MB")
+    return {"rows": table_rows(attachment)[:MAX_TABLE_ROWS]}
 
 
 @review_router.get("/{item_id}", response_model=ReviewItemOut)
@@ -477,6 +685,35 @@ def get_exception(
     item = store.get_item(item_id, org_id=_org_of(principal))
     if item is None:
         raise HTTPException(status_code=404, detail="exception not found")
+    return _to_out(_resolved(request, [item])[0])
+
+
+@review_router.put("/{item_id}/picks", response_model=ReviewItemOut)
+def set_picks(
+    item_id: str,
+    picks: PicksIn,
+    request: Request,
+    principal: Principal | None = Depends(require_auth),
+) -> ReviewItemOut:
+    """Record the reviewer's choice of customer and of a SKU per line.
+
+    A pick always wins over the resolver. It is stored with the item, shown
+    as the match, used by fulfilment, and learned as an alias on approve.
+    """
+    store = _get_store(request)
+    item = store.get_item(item_id, org_id=_org_of(principal))
+    if item is None:
+        raise HTTPException(status_code=404, detail="exception not found")
+    master = request.app.state.master
+    if picks.customer and master.get_customer(item.org_id, picks.customer) is None:
+        raise HTTPException(status_code=400, detail=f"no customer {picks.customer}")
+    for sku in picks.lines.values():
+        if master.get_product(item.org_id, sku) is None:
+            raise HTTPException(status_code=400, detail=f"no product {sku}")
+    item.picks = {"customer": picks.customer, "lines": dict(picks.lines)}
+    _resolve(request, item)
+    store.save_resolution(item)
+    _audit(request, principal, "item.picks", item.id, item.picks, item.org_id)
     return _to_out(item)
 
 
@@ -497,7 +734,8 @@ def submit_review(
             raise HTTPException(status_code=404, detail="exception not found")
         # a routed-away item (no extraction) validates against the empty
         # skeleton -- approvable only once the reviewer has built the order
-        missing = _missing_required_fields(apply_edits(current.extraction, current.edits))
+        _resolve(request, current)
+        missing = approve_blockers(current)
         if missing:
             raise HTTPException(
                 status_code=422,
@@ -507,6 +745,9 @@ def submit_review(
     item = store.submit_review(item_id, action.action, action.edits, org_id=_org_of(principal))
     if item is None:
         raise HTTPException(status_code=404, detail="exception not found")
+    # the corrections may have changed what a line means: resolve again
+    _resolve(request, item)
+    store.save_resolution(item)
 
     out = _to_out(item)
     if action.action == ReviewStatus.EDITED:
@@ -515,6 +756,8 @@ def submit_review(
         outcome = {}
     sink = getattr(request.app.state, "order_sink", None)
     notifier = getattr(request.app.state, "notifier", None)
+    master = request.app.state.master
+    learned = False
     # two-step flow: saving corrections (EDITED) only records them; APPROVED is
     # the send. Idempotent per version -- the same corrections never go out
     # twice; new corrections on an already-sent order go out as an amendment.
@@ -522,14 +765,18 @@ def submit_review(
     prior_submitted = bool(prior and prior.get("submitted"))
     # legacy records are stamped with for_edits at store load, so this compares
     # what was sent against what the reviewer has corrected since
-    already_sent = prior_submitted and prior.get("for_edits") == item.edits
+    already_sent = (
+        prior_submitted
+        and prior.get("for_edits") == item.edits
+        and prior.get("for_picks", {}) == item.picks
+    )
     if (
         action.action == ReviewStatus.APPROVED
         and sink is not None
         and notifier is not None
         and not already_sent
     ):
-        from order_desk.fulfillment.fulfill import fulfill_order
+        from order_desk.fulfillment.fulfill import fulfill_resolved
 
         # a customer org that configured its own Slack webhook gets notified
         # there; otherwise the globally configured notifier applies
@@ -545,9 +792,30 @@ def submit_review(
         # the order the reviewer built from scratch
         extraction = apply_edits(item.extraction, item.edits)
         amends = prior.get("order_id") if prior_submitted else None
+        products = {
+            line["sku"]: master.get_product(item.org_id, line["sku"])
+            for line in item.resolution["lines"]
+        }
 
         try:
-            fr = fulfill_order(extraction, sink, notifier, amends=amends)
+            stored = request.app.state.jobs.get_email(item.inbound_id or "")
+            written = email_date(stored.raw) if stored else None
+            context = {
+                "org_id": item.org_id,
+                "item_id": item.id,
+                "created_by": _actor(principal),
+                # the email's own date; without one the order store uses today's
+                "order_date": written.isoformat() if written else None,
+            }
+            fr = fulfill_resolved(
+                extraction,
+                item.resolution,
+                products,
+                sink,
+                notifier,
+                amends=amends,
+                context=context,
+            )
             recorded = {
                 "submitted": fr.submitted,
                 "order_id": fr.order_id,
@@ -556,6 +824,7 @@ def submit_review(
                 "issues": fr.issues,
                 "amends": amends,
                 "for_edits": dict(item.edits),
+                "for_picks": dict(item.picks),
                 "notify_error": fr.notify_error or (None if has_channel else NO_NOTIFY_CHANNEL),
                 "by": _actor(principal),
             }
@@ -565,6 +834,7 @@ def submit_review(
             if fr.submitted or not prior_submitted:
                 store.record_fulfillment(item.id, recorded)
             out.fulfillment = FulfillmentOut(**recorded)
+            learned = True
         except Exception as exc:  # fulfillment failure must not fail the approval
             out.fulfillment = FulfillmentOut(
                 submitted=False,
@@ -573,5 +843,12 @@ def submit_review(
                 unresolved=[],
             )
             outcome = {"submitted": False, "reason": f"error: {exc}"}
+    if learned:
+        # only after the receipt is on record: the order is in the ERP, and
+        # nothing that goes wrong while learning may leave it without one
+        try:
+            learn_from_approval(item, master, own_domains(request.app.state, item.org_id))
+        except Exception as exc:
+            _audit(request, principal, "learning.failed", item.id, {"error": str(exc)}, item.org_id)
     _audit(request, principal, f"review.{action.action.value}", item.id, outcome, item.org_id)
     return out

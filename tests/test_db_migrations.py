@@ -16,6 +16,11 @@ TABLES = {
     "audit_log",
     "jobs",
     "inbound_emails",
+    "products",
+    "customers",
+    "aliases",
+    "orders",
+    "export_batches",
 }
 
 

@@ -155,3 +155,23 @@ def test_a_gbk_message_given_as_bytes_is_read_in_its_own_charset() -> None:
 
 def test_message_key_reads_bytes() -> None:
     assert message_key(GBK_RAW) == "<gbk-1@customer.test>"
+
+
+def test_a_big5_message_given_as_bytes_is_read_in_its_own_charset() -> None:
+    raw = (
+        b"Subject: order\r\nContent-Type: text/plain; charset=big5\r\n"
+        b"Content-Transfer-Encoding: 8bit\r\n\r\n" + "請寄 20 箱膠帶到倉庫".encode("big5")
+    )
+
+    assert standardize_email(raw).body == "請寄 20 箱膠帶到倉庫"
+
+
+def test_a_text_attachment_is_not_taken_for_the_body() -> None:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["Subject"] = "order"
+    msg.add_attachment(b"sku,qty\nA-1,5\n", maintype="text", subtype="csv", filename="order.csv")
+    msg.add_attachment("internal note", filename="note.txt")
+
+    assert standardize_email(msg.as_bytes()).body == ""

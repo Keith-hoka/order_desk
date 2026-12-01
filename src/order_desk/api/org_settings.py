@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Protocol
 
 
+class ClaimChanged(Exception):
+    """The claim was replaced while its proof was being checked."""
+
+
 class DomainTaken(Exception):
     """Another org has already proven that SSO domain is theirs."""
 
@@ -47,9 +51,11 @@ class OrgSettings(Protocol):
         """Ask for an email domain (unverified until proven); empty releases it."""
         ...
 
-    def verify_sso_claim(self, org_id: str) -> None:
-        """Mark the org's claim proven. Raises DomainTaken when another org
-        has already proven the same domain."""
+    def verify_sso_claim(self, org_id: str, proven: SsoClaim | None = None) -> None:
+        """Mark the org's claim proven. `proven` is the claim the DNS check
+        was made for: if the stored claim is no longer that one, nothing is
+        verified and ClaimChanged is raised. Raises DomainTaken when another
+        org has already proven the same domain."""
         ...
 
     def org_for_sso_domain(self, domain: str) -> str | None:
@@ -60,9 +66,11 @@ class OrgSettings(Protocol):
 NO_CLAIM = SsoClaim("", "", False)
 
 
-def _verified(claims: dict[str, SsoClaim], org_id: str) -> SsoClaim:
+def _verified(claims: dict[str, SsoClaim], org_id: str, proven: SsoClaim | None) -> SsoClaim:
     """Shared by the dict-backed stores: one proven claim per domain."""
     claim = claims[org_id]
+    if proven is not None and (claim.domain, claim.token) != (proven.domain, proven.token):
+        raise ClaimChanged(claim.domain)
     if any(o != org_id and c.verified and c.domain == claim.domain for o, c in claims.items()):
         raise DomainTaken(claim.domain)
     return SsoClaim(claim.domain, claim.token, True)
@@ -110,8 +118,8 @@ class InMemoryOrgSettings:
     def set_sso_claim(self, org_id: str, domain: str, token: str) -> None:
         self._sso_claims[org_id] = SsoClaim(domain, token, False)
 
-    def verify_sso_claim(self, org_id: str) -> None:
-        self._sso_claims[org_id] = _verified(self._sso_claims, org_id)
+    def verify_sso_claim(self, org_id: str, proven: SsoClaim | None = None) -> None:
+        self._sso_claims[org_id] = _verified(self._sso_claims, org_id, proven)
 
     def org_for_sso_domain(self, domain: str) -> str | None:
         return _holder(self._sso_claims, domain)
@@ -178,8 +186,8 @@ class JsonOrgSettings:
         self._data.setdefault(org_id, {})["sso_claim"] = asdict(SsoClaim(domain, token, False))
         self._persist()
 
-    def verify_sso_claim(self, org_id: str) -> None:
-        self._data[org_id]["sso_claim"] = asdict(_verified(self._claims(), org_id))
+    def verify_sso_claim(self, org_id: str, proven: SsoClaim | None = None) -> None:
+        self._data[org_id]["sso_claim"] = asdict(_verified(self._claims(), org_id, proven))
         self._persist()
 
     def org_for_sso_domain(self, domain: str) -> str | None:

@@ -103,3 +103,69 @@ def fulfill_order(
         issues=issue_strs,
         notify_error=notify_error,
     )
+
+
+def fulfill_resolved(
+    order: dict,
+    resolution: dict,
+    products: dict,
+    sink: OrderSink,
+    notifier: Notifier,
+    amends: str | None = None,
+    context: dict | None = None,
+) -> FulfillResult:
+    """Submit an approved order as the reviewer saw it resolved.
+
+    `context` carries what an export needs and the order itself does not
+    say: org_id, item_id, order_date, created_by.
+
+    The SKUs and the customer come from the item's stored resolution against
+    the org's master -- a reviewer's pick included -- so nothing is resolved
+    again here and nothing can be held: approve already required every line
+    to have a SKU and a quantity.
+    """
+    from order_desk.fulfillment.erp import ErpLine, ErpOrder
+
+    lines = []
+    for line, resolved in zip(order["line_items"], resolution["lines"], strict=True):
+        product = products[resolved["sku"]]
+        lines.append(
+            ErpLine(
+                sku=product.sku,
+                product_name=product.name,
+                quantity=line["quantity"],
+                unit=product.unit,
+                unit_price_cents=product.price_cents or 0,
+            )
+        )
+    customer = resolution["customer"]
+    erp_order = ErpOrder(
+        customer_po=order.get("customer_po_text"),
+        delivery_address=order.get("delivery_address_text"),
+        buyer_name=order.get("buyer_name_text"),
+        lines=lines,
+        amends=amends,
+        customer_code=customer["code"],
+        customer_name=customer["name"],
+        notes="; ".join(
+            text for text in (order.get("requested_date_text"), order.get("notes")) if text
+        )
+        or None,
+        **(context or {}),
+    )
+    receipt = sink.submit(erp_order)
+    notify_error = _notify(
+        notifier,
+        Notification(
+            event=NotifyEvent.ORDER_SUBMITTED,
+            text=order_submitted_message(
+                po=erp_order.customer_po,
+                order_id=receipt.order_id,
+                n_lines=len(lines),
+                total_cents=erp_order.total_cents,
+            ),
+        ),
+    )
+    return FulfillResult(
+        submitted=True, order_id=receipt.order_id, reason="submitted", notify_error=notify_error
+    )

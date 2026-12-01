@@ -90,23 +90,23 @@ def test_extract_is_scoped_to_the_callers_org() -> None:
 def test_extract_inbox_queues_a_pull_and_the_worker_extracts_each_email() -> None:
     client = _app(FakeExtractor(), **SERVER_MAILBOX)
 
-    resp = client.post("/exceptions/extract-inbox", headers=auth(), json={})
+    resp = client.post("/exceptions/extract-inbox", headers=auth(org_id="org-demo"), json={})
 
     assert resp.status_code == 202
     assert [j["kind"] for j in resp.json()] == ["pull_mailbox"]
     drain(client)
-    assert len(_ids(client)) == 2
-    pull = next(j for j in _jobs(client) if j["kind"] == "pull_mailbox")
+    assert len(_ids(client, "org-demo")) == 2
+    pull = next(j for j in _jobs(client, "org-demo") if j["kind"] == "pull_mailbox")
     assert pull["result"] == {"fetched": 2, "queued": 2, "duplicates": 0}
 
 
 def test_pulling_the_same_mailbox_twice_extracts_each_email_once() -> None:
     client = _app(FakeExtractor(), **SERVER_MAILBOX)
     for _ in range(2):
-        client.post("/exceptions/extract-inbox", headers=auth(), json={})
+        client.post("/exceptions/extract-inbox", headers=auth(org_id="org-demo"), json={})
         drain(client)
 
-    assert len(_ids(client)) == 2
+    assert len(_ids(client, "org-demo")) == 2
 
 
 def test_the_orgs_own_mailbox_is_preferred() -> None:
@@ -198,7 +198,9 @@ def test_extract_inbox_password_without_host_is_rejected() -> None:
 def test_extract_inbox_rejects_unknown_address() -> None:
     client = _app(FakeExtractor(), **SERVER_MAILBOX)
     resp = client.post(
-        "/exceptions/extract-inbox", headers=auth(), json={"address": "other@example.com"}
+        "/exceptions/extract-inbox",
+        headers=auth(org_id="org-demo"),
+        json={"address": "other@example.com"},
     )
     assert resp.status_code == 400
 
@@ -236,3 +238,16 @@ def test_no_worker_thread_when_disabled() -> None:
         time.sleep(0.2)
 
         assert _jobs(client)[0]["status"] == "queued"
+
+
+def test_the_servers_mailbox_is_the_demo_orgs_only() -> None:
+    """IMAP_* in the environment is the operator's own mailbox: another org
+    must not be able to pull it into its queue."""
+    client = _app(FakeExtractor(), **SERVER_MAILBOX)
+
+    resp = client.post("/exceptions/extract-inbox", headers=auth(org_id="org-a"), json={})
+    shown = client.get("/org/mailbox", headers=auth(org_id="org-a")).json()
+
+    assert resp.status_code == 503
+    assert shown["configured"] is False
+    assert _jobs(client, "org-a") == []

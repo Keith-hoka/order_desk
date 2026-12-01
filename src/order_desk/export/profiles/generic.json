@@ -1,0 +1,23 @@
+{
+  "label": "Generic CSV (one row per order line)",
+  "document": "sales order lines",
+  "source_url": null,
+  "read_on": null,
+  "note": "Not a vendor layout: map these columns to your system's import template. Unit price is left blank so the system applies its own price list. The requested date is in Notes exactly as the customer wrote it.",
+  "columns": [
+    {"header": "Order ID", "field": "order_id"},
+    {"header": "Order Date", "field": "order_date"},
+    {"header": "Customer Code", "field": "customer_code"},
+    {"header": "Customer Name", "field": "customer_name"},
+    {"header": "Customer PO", "field": "customer_po"},
+    {"header": "Item Code", "field": "sku"},
+    {"header": "Description", "field": "product_name"},
+    {"header": "Quantity", "field": "quantity"},
+    {"header": "Unit", "field": "unit"},
+    {"header": "Unit Price", "field": "blank"},
+    {"header": "Delivery Address", "field": "delivery_address"},
+    {"header": "Buyer", "field": "buyer_name"},
+    {"header": "Notes", "field": "notes"},
+    {"header": "Amends Order", "field": "amends"}
+  ]
+}

@@ -131,6 +131,25 @@ worker — once, however often it is delivered — and the queue page shows the
 progress. Items born from live extraction are deletable in the UI; the 66
 committed seed emails are not.
 
+**Orders in attachments.** `EXTRACTION_BACKEND=api` needs only
+`OPENAI_API_KEY`: a model API reads the email and its PDFs, scans, photos and
+spreadsheets, and lines are matched to the org's own product list (imported on
+`/settings`). The email text and attachments go to the model provider. The
+reset also loads a second demo org built for this — sign in as
+`demo-electrical@order-desk.test` / `demo1234`. The UI reads in English,
+简体中文 and 繁體中文; admins download approved orders as a CSV on `/export`.
+
+**On a prospect's own orders:**
+
+```bash
+uv run python scripts/customer_eval.py --org org-acme \
+    --history orders/ --truth erp_export.xlsx --baseline
+```
+
+scores past order emails against what was keyed into their system and writes
+a one-page report under the git-ignored `results/`. One VM for a customer:
+[deploy](docs/deploy.md). → [Phase 13](docs/phase13_milestone.md)
+
 Also on `/settings`: the company email domain for single sign-on (one OIDC
 provider per deployment; `web/.env.local.example`). Admins see who did what on
 `/audit`. Logs are JSON with a request id; `SENTRY_DSN` turns on error
@@ -165,6 +184,10 @@ Every one of these is stated in the milestone docs too, not just here.
   button yet.
 - **Not run:** `docker compose up`, the CI workflow, a real identity provider,
   a real Postmark delivery, a real Sentry project. → [Phase 12](docs/phase12_milestone.md)
+- **The attachment path is measured on invented data only:** 81% of order
+  lines right before review (95% interval 73-90%) on 11 scored demo orders. No
+  real customer's orders, scans or handwriting have been run, and only a
+  generic export layout ships. → [Phase 13](docs/phase13_milestone.md)
 - **The adapter is served from one Modal endpoint.** Single point of failure.
 
 ## Layout
@@ -177,7 +200,7 @@ Every one of these is stated in the milestone docs too, not just here.
 | `docs/` | one milestone per phase |
 | `data/`, `results/` | frozen fixtures, committed eval reports |
 
-Over 650 tests (more with a Postgres to run them on). One milestone per phase:
+Over 850 tests (more with a Postgres to run them on). One milestone per phase:
 [corpus notes](docs/corpus_notes.md) and [audit](docs/audit_report.md) (1) ·
 [baselines](docs/baselines/phase2_milestone.md) (2) ·
 [fine-tune](docs/baselines/phase3_milestone.md) (3) ·
@@ -186,4 +209,5 @@ Over 650 tests (more with a Postgres to run them on). One milestone per phase:
 [review UI](docs/phase7_milestone.md) (7) · [fulfilment](docs/phase8_milestone.md) (8) ·
 [flywheel](docs/phase9_milestone.md) (9) · [CI gate](docs/phase10_milestone.md) (10) ·
 [multi-tenancy](docs/phase11_milestone.md) (11),
-[one database, queued jobs, inbound webhook, logs, SSO](docs/phase12_milestone.md) (12).
+[one database, queued jobs, inbound webhook, logs, SSO](docs/phase12_milestone.md) (12) ·
+[attachments, product matching, customer evaluation, export](docs/phase13_milestone.md) (13).

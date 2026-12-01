@@ -3,11 +3,17 @@
 import { revalidatePath } from "next/cache";
 import {
   clearInboundToken,
+  createExportBatch,
+  deleteAlias,
   deleteException,
   extractEmail,
   extractInbox,
+  fetchAttachmentTable,
   fetchJobs,
+  listCustomers,
   rotateInboundToken,
+  searchProducts,
+  setPicks,
   setSsoDomain,
   verifySsoDomain,
   setMailbox,
@@ -15,8 +21,11 @@ import {
   submitReview,
 } from "@/lib/api-server";
 import type {
+  CustomerOption,
   Job,
   MailboxSetting,
+  Picks,
+  ProductOption,
   ReviewItem,
   ReviewStatus,
   WebhookSetting,
@@ -125,6 +134,18 @@ export async function listJobsAction(): Promise<{ jobs: Job[] } | { error: strin
   }
 }
 
+/** A spreadsheet attachment's cells, for the review screen to draw. */
+export async function attachmentTableAction(
+  id: string,
+  index: number
+): Promise<{ rows: string[][] } | { error: string }> {
+  try {
+    return { rows: await fetchAttachmentTable(id, index) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Remove a live-extracted item; the backend refuses on the committed seed. */
 export async function deleteExceptionAction(
   id: string
@@ -174,6 +195,64 @@ export async function submitReviewAction(
     const item = await submitReview(id, action, edits);
     revalidatePath("/");
     return { item };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Save the reviewer's choice of customer and SKUs for an item. */
+export async function setPicksAction(
+  id: string,
+  picks: Picks
+): Promise<{ item: ReviewItem } | { error: string }> {
+  try {
+    const item = await setPicks(id, picks);
+    revalidatePath("/");
+    return { item };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** The picker's search over the org's products. */
+export async function searchProductsAction(query: string): Promise<ProductOption[]> {
+  try {
+    return await searchProducts(query);
+  } catch {
+    return [];
+  }
+}
+
+export async function listCustomersAction(): Promise<CustomerOption[]> {
+  try {
+    return await listCustomers();
+  } catch {
+    return [];
+  }
+}
+
+/** Forget a learned alias (admin only). */
+export async function deleteAliasAction(
+  mention: string,
+  customerCode: string | null
+): Promise<{ ok: true } | { error: string }> {
+  try {
+    await deleteAlias(mention, customerCode);
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Export every waiting order as one batch (admin only). */
+export async function createExportBatchAction(
+  profile: string
+): Promise<{ id: string } | { error: string }> {
+  try {
+    const batch = await createExportBatch(profile);
+    revalidatePath("/export");
+    return { id: batch.id };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

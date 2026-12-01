@@ -42,15 +42,29 @@ def _raw_email(content_type: str, body: bytes) -> bytes:
     raise HTTPException(status_code=415, detail="send message/rfc822 or application/json")
 
 
+async def _capped_body(request: Request) -> bytes:
+    """The body, or 413: refused on its declared length before a byte is
+    read, and cut off if it turns out longer than it claimed."""
+    too_large = HTTPException(status_code=413, detail="message too large")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_INBOUND_BYTES:
+        raise too_large
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_INBOUND_BYTES:
+            raise too_large
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @inbound_router.post("/{token}")
 async def receive_email(token: str, request: Request) -> dict:
     state = request.app.state
     org_id = state.org_settings.org_for_inbound_token_hash(hash_inbound_token(token))
     if org_id is None:
         raise HTTPException(status_code=403, detail="unknown inbound token")
-    body = await request.body()
-    if len(body) > MAX_INBOUND_BYTES:
-        raise HTTPException(status_code=413, detail="message too large")
+    body = await _capped_body(request)
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     raw = _raw_email(content_type, body)
     job = state.jobs.enqueue_email(org_id, message_key(raw), "webhook", raw, WEBHOOK_ACTOR)

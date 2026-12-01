@@ -74,3 +74,31 @@ def test_reset_makes_the_demo_accounts_sign_in(engine) -> None:
     admin = authenticate(users, "demo-admin@order-desk.test", "demo1234")
     assert (admin.org_id, admin.role) == (DEMO_ORG_ID, "admin")
     assert [u.role for u in users.list_org(DEMO_ORG_ID)] == ["admin", "reviewer"]
+
+
+ELECTRICAL = Path("data/demo_electrical")
+ELECTRICAL_ORG = "org-demo-electrical"
+
+
+def test_reset_also_loads_the_second_demo_org(engine) -> None:
+    """An electrical wholesaler whose orders arrive in every format, with its
+    own products and customers and the messages behind each item."""
+    from order_desk.db.demo import reset_demo_electrical
+    from order_desk.db.job_queue import SqlJobQueue
+    from order_desk.db.master import SqlMasterStore
+    from order_desk.ingest.attachments import attachments_of
+
+    assert reset_demo_electrical(engine, ELECTRICAL) == 36
+    assert reset_demo_electrical(engine, ELECTRICAL) == 36  # again: same state, no duplicates
+
+    items = SqlReviewStore(engine).list_items(ELECTRICAL_ORG)
+    master = SqlMasterStore(engine)
+    assert len(items) == 36 and {i.status for i in items} == {ReviewStatus.PENDING}
+    assert len(master.list_products(ELECTRICAL_ORG)) == 225
+    assert len(master.list_customers(ELECTRICAL_ORG)) == 15
+    queue = SqlJobQueue(engine)
+    with_file = next(i for i in items if i.documents)
+    assert attachments_of(queue.get_email(with_file.inbound_id).raw)
+    admin = authenticate(SqlUserStore(engine), "demo-electrical@order-desk.test", "demo1234")
+    assert (admin.org_id, admin.role) == (ELECTRICAL_ORG, "admin")
+    assert SqlReviewStore(engine).list_items(DEMO_ORG_ID) == []  # the first demo is untouched

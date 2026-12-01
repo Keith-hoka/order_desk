@@ -10,11 +10,18 @@ import "server-only";
 import { auth } from "@/auth";
 import { mintApiToken } from "./api-token";
 import type {
+  AliasInfo,
   AuditEvent,
+  CustomerOption,
+  ExportBatch,
+  ExportState,
+  ImportResult,
   InboundTokenCreated,
   InboundTokenStatus,
   Job,
   MailboxSetting,
+  Picks,
+  ProductOption,
   ReviewItem,
   ReviewStatus,
   Role,
@@ -276,4 +283,125 @@ export async function submitReview(
   });
   if (!res.ok) throw new Error(`Failed to submit review (${res.status})`);
   return res.json();
+}
+
+/** The raw API response for one attachment; the route handler streams it on. */
+export async function fetchAttachment(id: string, index: string): Promise<Response> {
+  return fetch(
+    `${API_BASE}/exceptions/${encodeURIComponent(id)}/attachments/${encodeURIComponent(index)}`,
+    { headers: await authHeaders(), cache: "no-store" }
+  );
+}
+
+/** A spreadsheet attachment's cells. */
+export async function fetchAttachmentTable(id: string, index: number): Promise<string[][]> {
+  const res = await fetch(
+    `${API_BASE}/exceptions/${encodeURIComponent(id)}/attachments/${index}/table`,
+    { headers: await authHeaders(), cache: "no-store" }
+  );
+  if (!res.ok) throw await refusal(res, "Failed to load the table");
+  return (await res.json()).rows;
+}
+
+/** Queue uploaded documents as one message for the caller's org. */
+export async function uploadDocuments(
+  files: { name: string; content_base64: string }[],
+  note: string
+): Promise<Job> {
+  const res = await fetch(`${API_BASE}/exceptions/upload`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify({ files, note }),
+  });
+  if (!res.ok) throw await refusal(res, "Upload failed");
+  return res.json();
+}
+
+/** Record the reviewer's choice of customer and SKUs; returns the item as
+ *  it now resolves. */
+export async function setPicks(id: string, picks: Picks): Promise<ReviewItem> {
+  const res = await fetch(`${API_BASE}/exceptions/${encodeURIComponent(id)}/picks`, {
+    method: "PUT",
+    headers: await authHeaders(),
+    body: JSON.stringify({ customer: picks.customer ?? null, lines: picks.lines ?? {} }),
+  });
+  if (!res.ok) throw await refusal(res, "Failed to save the choice");
+  return res.json();
+}
+
+/** The org's products whose code or name contains the text. */
+export async function searchProducts(query: string): Promise<ProductOption[]> {
+  const res = await fetch(`${API_BASE}/org/products?q=${encodeURIComponent(query)}`, {
+    headers: await authHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await refusal(res, "Product search failed");
+  return res.json();
+}
+
+export async function listCustomers(): Promise<CustomerOption[]> {
+  const res = await fetch(`${API_BASE}/org/customers`, {
+    headers: await authHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await refusal(res, "Failed to load customers");
+  return res.json();
+}
+
+export async function importMaster(
+  kind: "products" | "customers",
+  name: string,
+  contentBase64: string
+): Promise<ImportResult> {
+  const res = await fetch(`${API_BASE}/org/${kind}/import`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify({ name, content_base64: contentBase64 }),
+  });
+  if (!res.ok) throw await refusal(res, "Import failed");
+  return res.json();
+}
+
+/** What the org has taught the matcher (admin only). */
+export async function listAliases(): Promise<AliasInfo[]> {
+  const res = await fetch(`${API_BASE}/org/aliases`, {
+    headers: await authHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await refusal(res, "Failed to load aliases");
+  return res.json();
+}
+
+export async function deleteAlias(mention: string, customerCode: string | null): Promise<void> {
+  const res = await fetch(`${API_BASE}/org/aliases`, {
+    method: "DELETE",
+    headers: await authHeaders(),
+    body: JSON.stringify({ mention, customer_code: customerCode }),
+  });
+  if (!res.ok) throw await refusal(res, "Failed to delete the alias");
+}
+
+/** Orders waiting for export, those changed after it, and past batches. */
+export async function fetchExportState(): Promise<ExportState> {
+  const res = await fetch(`${API_BASE}/export`, { headers: await authHeaders(), cache: "no-store" });
+  if (!res.ok) throw await refusal(res, "Failed to load the export page");
+  return res.json();
+}
+
+/** Take every waiting order into a batch. */
+export async function createExportBatch(profile: string): Promise<ExportBatch> {
+  const res = await fetch(`${API_BASE}/export/batches`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify({ profile }),
+  });
+  if (!res.ok) throw await refusal(res, "Export failed");
+  return res.json();
+}
+
+export async function fetchExportCsv(batchId: string): Promise<Response> {
+  return fetch(`${API_BASE}/export/batches/${encodeURIComponent(batchId)}/csv`, {
+    headers: await authHeaders(),
+    cache: "no-store",
+  });
 }

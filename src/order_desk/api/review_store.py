@@ -41,6 +41,13 @@ def item_from_dict(d: dict) -> ReviewItem:
         edits=d.get("edits", {}),
         org_id=d.get("org_id", DEMO_ORG_ID),
         fulfillment=d.get("fulfillment"),
+        checks=d.get("checks", []),
+        documents=d.get("documents", []),
+        inbound_id=d.get("inbound_id"),
+        sender=d.get("sender"),
+        customer_name_text=d.get("customer_name_text"),
+        picks=d.get("picks", {}),
+        resolution=d.get("resolution"),
     )
 
 
@@ -56,6 +63,10 @@ class ReviewStore(Protocol):
     ) -> ReviewItem | None: ...
     def record_fulfillment(self, item_id: str, fulfillment: dict) -> None: ...
     def add_item(self, item: ReviewItem) -> None: ...
+    def save_resolution(self, item: ReviewItem) -> None:
+        """Persist the item's picks, resolution, checks and priority."""
+        ...
+
     def delete_item(self, item_id: str) -> None: ...
 
 
@@ -99,6 +110,10 @@ def stamp_legacy_receipt(item: ReviewItem) -> ReviewItem:
     if item.fulfillment is not None and "for_edits" not in item.fulfillment:
         item.fulfillment["for_edits"] = dict(item.edits)
         item.fulfillment.setdefault("amends", None)
+    # likewise for a receipt from before picks existed: it covers the picks
+    # the item arrives with
+    if item.fulfillment is not None and "for_picks" not in item.fulfillment:
+        item.fulfillment["for_picks"] = dict(item.picks)
     return item
 
 
@@ -147,6 +162,9 @@ class InMemoryReviewStore:
     def add_item(self, item: ReviewItem) -> None:
         self._items[item.id] = stamp_legacy_receipt(item)
 
+    def save_resolution(self, item: ReviewItem) -> None:
+        self._items[item.id] = item
+
     def delete_item(self, item_id: str) -> None:
         self._items.pop(item_id, None)
 
@@ -192,6 +210,10 @@ class JsonReviewStore:
 
     def add_item(self, item: ReviewItem) -> None:
         self._items[item.id] = stamp_legacy_receipt(item)
+        self._persist()
+
+    def save_resolution(self, item: ReviewItem) -> None:
+        self._items[item.id] = item
         self._persist()
 
     def delete_item(self, item_id: str) -> None:

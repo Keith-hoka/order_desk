@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signIn, ssoEnabled, ssoName } from "@/auth";
+import { getT } from "@/lib/i18n-server";
+import { LocaleSwitcher } from "../locale";
 
 export default async function LoginPage({
   searchParams,
@@ -10,6 +12,7 @@ export default async function LoginPage({
   const session = await auth();
   if (session?.user) redirect("/");
   const { error, reason } = await searchParams;
+  const t = await getT();
 
   async function sso() {
     "use server";
@@ -37,8 +40,11 @@ export default async function LoginPage({
   return (
     <main className="grid min-h-screen place-items-center px-6">
       <div className="w-full max-w-sm">
-        <h1 className="text-xl font-medium text-ink">order_desk</h1>
-        <p className="mt-0.5 mb-8 text-sm text-ink-soft">Sign in to the review queue</p>
+        <div className="mb-1 flex items-baseline justify-between">
+          <h1 className="text-xl font-medium text-ink">order_desk</h1>
+          <LocaleSwitcher />
+        </div>
+        <p className="mt-0.5 mb-8 text-sm text-ink-soft">{t("login.title")}</p>
 
         <form action={login} className="flex flex-col gap-3">
           <input
@@ -52,23 +58,23 @@ export default async function LoginPage({
             name="password"
             type="password"
             required
-            placeholder="Password"
+            placeholder={t("login.password")}
             className="rounded border border-line px-3 py-2 text-sm text-ink outline-none focus:border-ship"
           />
           {error && (
             <p className="text-sm text-brick">
               {error === "unavailable"
-                ? "Sign-in is unavailable right now — the review service could not be reached."
+                ? t("login.unavailable")
                 : error === "sso"
-                  ? `Single sign-on was refused: ${reason ?? "no account for this identity"}.`
-                  : "Invalid email or password."}
+                  ? t("login.sso_refused", { reason: reason ?? "—" })
+                  : t("login.invalid")}
             </p>
           )}
           <button
             type="submit"
             className="mt-1 rounded bg-ship px-3 py-2 text-sm font-medium text-white hover:opacity-90"
           >
-            Sign in
+            {t("login.submit")}
           </button>
         </form>
 
@@ -78,15 +84,15 @@ export default async function LoginPage({
               type="submit"
               className="w-full rounded border border-line px-3 py-2 text-sm text-ink hover:border-ink-faint"
             >
-              Sign in with {ssoName}
+              {t("login.sso", { name: ssoName })}
             </button>
           </form>
         )}
 
         <p className="mt-4 text-sm text-ink-soft">
-          No account?{" "}
+          {t("login.no_account")}{" "}
           <Link href="/signup" className="underline underline-offset-2 hover:text-ink">
-            Create an organisation
+            {t("login.create")}
           </Link>
         </p>
 

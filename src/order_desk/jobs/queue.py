@@ -24,6 +24,11 @@ BACKOFF_BASE = timedelta(seconds=30)
 STALLED = "the worker stopped while running it"
 
 
+class PermanentFailure(Exception):
+    """A failure that would repeat exactly: retrying costs the same again and
+    ends the same way, so the job fails at once."""
+
+
 def utcnow() -> datetime:
     return datetime.now(UTC)
 
@@ -58,6 +63,7 @@ class InboundEmail:
     source: str  # "imap" | "webhook"
     # the message exactly as it arrived: attachments and non-UTF-8 text intact
     raw: bytes
+    received_at: datetime | None = None
 
 
 class JobQueue(Protocol):
@@ -70,11 +76,22 @@ class JobQueue(Protocol):
         ...
 
     def get_email(self, inbound_id: str) -> InboundEmail | None: ...
+    def delete_email(self, inbound_id: str) -> None: ...
     def claim(self) -> Job | None: ...
     def succeed(self, job_id: str, result: dict) -> None: ...
-    def fail(self, job_id: str, error: str) -> None: ...
+    def fail(self, job_id: str, error: str, final: bool = False) -> None:
+        """Retry later, or fail for good when `final` or out of attempts."""
+        ...
+
+    def received_times(self, inbound_ids: list[str]) -> dict[str, datetime]:
+        """When each stored message arrived, without loading the messages."""
+        ...
+
     def reclaim_stalled(self, timeout: timedelta) -> int: ...
     def list_recent(self, org_id: str, limit: int = 20) -> list[Job]: ...
+    def purge(self, org_id: str) -> None:
+        """Remove the org's jobs and stored messages."""
+        ...
 
 
 def new_job(org_id: str, kind: str, payload: dict, now: datetime) -> Job:
@@ -95,12 +112,12 @@ def new_job(org_id: str, kind: str, payload: dict, now: datetime) -> Job:
     )
 
 
-def settle_failure(job: Job, error: str, now: datetime) -> None:
+def settle_failure(job: Job, error: str, now: datetime, final: bool = False) -> None:
     """Retry later, or give up once the attempts are spent. Shared by every
     queue so the retry policy cannot drift between them."""
     job.last_error = error
     job.locked_at = None
-    if job.attempts >= job.max_attempts:
+    if final or job.attempts >= job.max_attempts:
         job.status = FAILED
         job.finished_at = now
     else:
@@ -134,12 +151,18 @@ class InMemoryJobQueue:
             if (org_id, message_id) in self._seen:
                 return None
             self._seen.add((org_id, message_id))
-            email = InboundEmail(uuid.uuid4().hex, org_id, message_id, source, raw)
+            email = InboundEmail(uuid.uuid4().hex, org_id, message_id, source, raw, self.clock())
             self._emails[email.id] = email
             return self._add(org_id, "extract_email", {"inbound_id": email.id, "actor": actor})
 
     def get_email(self, inbound_id: str) -> InboundEmail | None:
         return self._emails.get(inbound_id)
+
+    def delete_email(self, inbound_id: str) -> None:
+        with self._lock:
+            email = self._emails.pop(inbound_id, None)
+            if email is not None:
+                self._seen.discard((email.org_id, email.message_id))
 
     def claim(self) -> Job | None:
         with self._lock:
@@ -161,9 +184,12 @@ class InMemoryJobQueue:
             job.locked_at = None
             job.finished_at = self.clock()
 
-    def fail(self, job_id: str, error: str) -> None:
+    def fail(self, job_id: str, error: str, final: bool = False) -> None:
         with self._lock:
-            settle_failure(self._jobs[job_id], error, self.clock())
+            settle_failure(self._jobs[job_id], error, self.clock(), final)
+
+    def received_times(self, inbound_ids: list[str]) -> dict[str, datetime]:
+        return {i: self._emails[i].received_at for i in inbound_ids if i in self._emails}
 
     def reclaim_stalled(self, timeout: timedelta) -> int:
         with self._lock:
@@ -183,3 +209,9 @@ class InMemoryJobQueue:
         with self._lock:
             jobs = [replace(j) for j in self._jobs.values() if j.org_id == org_id]
         return sorted(jobs, key=lambda j: j.created_at, reverse=True)[:limit]
+
+    def purge(self, org_id: str) -> None:
+        with self._lock:
+            self._jobs = {k: j for k, j in self._jobs.items() if j.org_id != org_id}
+            self._emails = {k: e for k, e in self._emails.items() if e.org_id != org_id}
+            self._seen = {key for key in self._seen if key[0] != org_id}

@@ -34,6 +34,8 @@ class FulfillmentOut(BaseModel):
     # the edits snapshot this outcome fulfilled; lets a client tell whether the
     # current corrections have been sent or still await an approve
     for_edits: dict[str, str] | None = None
+    # and the picks it was sent with
+    for_picks: dict | None = None
     # who approved it: the receipt itself says who sent the order
     by: str | None = None
 
@@ -78,6 +80,61 @@ class ReviewItemOut(BaseModel):
     status: ReviewStatus
     edits: dict[str, str]
     fulfillment: FulfillmentOut | None = None
+    # API-path flags as code + field path + parameters, for the UI to phrase
+    checks: list[dict] = []
+    # the message's attachments (metadata; bytes come from .../attachments/N)
+    documents: list[dict] = []
+    sender: str | None = None
+    # the reviewer's choices, and the customer and per-line SKU they give
+    picks: dict = {}
+    resolution: dict | None = None
+    # what stops an approve right now, as field paths; empty when it can go
+    blockers: list[str] = []
+
+
+class MasterImport(BaseModel):
+    """A product or customer list as a .xlsx or .csv file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    content_base64: str
+    # field -> the file's header for it, where the automatic match is wrong
+    mapping: dict[str, str] = {}
+    deactivate_missing: bool = False
+
+
+class AliasRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mention: str
+    customer_code: str | None = None
+
+
+class PicksIn(BaseModel):
+    """A reviewer's choices: the customer's code, and a SKU for a line index."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    customer: str | None = None
+    lines: dict[str, str] = {}  # line index (digits) -> SKU
+
+
+class UploadedFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    content_base64: str
+
+
+class UploadRequest(BaseModel):
+    """Documents dropped on the review screen: a PDF, a photo, a screenshot
+    of a chat, a spreadsheet. Together they are one message."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    files: list[UploadedFile]
+    note: str = ""
 
 
 class ReviewAction(BaseModel):

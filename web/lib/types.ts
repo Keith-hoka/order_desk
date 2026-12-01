@@ -48,8 +48,85 @@ export interface Fulfillment {
   issues?: string[];
   amends?: string | null;
   for_edits?: Record<string, string> | null;
+  for_picks?: Picks | null;
   notify_error?: string | null;
   by?: string | null;
+}
+
+/** Why an item needs a person, on the API extraction path: a code, the field
+ *  it concerns (if any) and parameters -- never a confidence number. */
+export interface Check {
+  code:
+    | "required_missing"
+    | "model_unsure"
+    | "multiple_orders"
+    | "attachment_unread"
+    | "attachment_truncated"
+    | "attachments_not_read"
+    | "sku_unresolved"
+    | "sku_fuzzy"
+    | "customer_unresolved"
+    | "quantity_below_moq"
+    | "quantity_above_max"
+    | "unit_mismatch";
+  path: string | null;
+  params: Record<string, string | number>;
+}
+
+/** The reviewer's choices: the customer's code and a SKU per line index. */
+export interface Picks {
+  customer?: string | null;
+  lines?: Record<string, string>;
+}
+
+export interface ProductOption {
+  sku: string;
+  name: string;
+  unit?: string;
+  score?: number;
+}
+
+export interface CustomerOption {
+  code: string;
+  name: string;
+}
+
+/** How a line's product was matched to one of the org's SKUs. */
+export interface LineResolution {
+  sku: string | null;
+  name: string | null;
+  method: "code" | "alias" | "name" | "fuzzy" | "pick" | "unresolved";
+  score: number;
+  candidates: ProductOption[];
+}
+
+export interface Resolution {
+  customer: { code: string; name: string; method: string } | null;
+  lines: LineResolution[];
+}
+
+export interface AliasInfo {
+  mention: string;
+  sku: string;
+  customer_code: string | null;
+  source: string;
+  uses: number;
+}
+
+export interface ImportResult {
+  imported: number;
+  rejected: { row: number; reason: string }[];
+  deactivated?: number;
+}
+
+/** An attachment of the item's message. */
+export interface DocumentInfo {
+  index: number;
+  filename: string;
+  media_type: string;
+  size: number;
+  status: "read" | "truncated" | "unread";
+  reason: string | null;
 }
 
 export interface WebhookSetting {
@@ -110,4 +187,42 @@ export interface ReviewItem {
   status: ReviewStatus;
   edits: Record<string, string>;
   fulfillment?: Fulfillment | null;
+  checks: Check[];
+  documents: DocumentInfo[];
+  sender?: string | null;
+  picks: Picks;
+  resolution: Resolution | null;
+  /** what stops an approve right now, as field paths; empty when it can go */
+  blockers: string[];
+}
+
+export interface ExportOrder {
+  order_id: string;
+  item_id: string | null;
+  order_date: string;
+  customer_name: string | null;
+  customer_po: string | null;
+  amends: string | null;
+  lines: { sku: string; product_name: string; quantity: number }[];
+}
+
+export interface ExportProfile {
+  name: string;
+  label: string;
+  note?: string | null;
+}
+
+export interface ExportBatch {
+  id: string;
+  profile: string;
+  created_by: string;
+  created_at: string;
+  order_count: number;
+}
+
+export interface ExportState {
+  profiles: ExportProfile[];
+  waiting: ExportOrder[];
+  changed: ExportOrder[];
+  batches: ExportBatch[];
 }

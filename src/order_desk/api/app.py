@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from order_desk.api.auth_routes import auth_router, members_router
 from order_desk.api.billing import build_billing
 from order_desk.api.config import Settings
+from order_desk.api.export_routes import export_router
 from order_desk.api.inbound_routes import inbound_router
 from order_desk.api.job_routes import jobs_router
 from order_desk.api.observability import RequestContext, configure_logging, init_sentry
@@ -35,6 +36,7 @@ def _wire_database(app: FastAPI, settings: Settings) -> None:
     from order_desk.db.crypto import SecretBox
     from order_desk.db.engine import make_engine
     from order_desk.db.job_queue import SqlJobQueue
+    from order_desk.db.master import SqlMasterStore
     from order_desk.db.metering import SqlMeteringStore
     from order_desk.db.migrate import upgrade
     from order_desk.db.org_settings import SqlOrgSettings
@@ -58,6 +60,8 @@ def _wire_database(app: FastAPI, settings: Settings) -> None:
     app.state.metering = SqlMeteringStore(engine)
     app.state.audit = SqlAuditLog(engine)
     app.state.jobs = SqlJobQueue(engine)
+    # the demo org's master is seeded by the reset script, like its accounts
+    app.state.master = SqlMasterStore(engine)
     # never demo-seeded: a well-known password does not belong in a real
     # database unless the demo reset script puts it there on request
     app.state.users = SqlUserStore(engine)
@@ -66,6 +70,7 @@ def _wire_database(app: FastAPI, settings: Settings) -> None:
 def _wire_file_stores(app: FastAPI, settings: Settings) -> None:
     """The pre-database stores: a file per concern, in-memory where unset."""
     from order_desk.api.audit_log import InMemoryAuditLog
+    from order_desk.api.master import InMemoryMasterStore, seed_demo_master
     from order_desk.api.metering import InMemoryMeteringStore, SqliteMeteringStore
     from order_desk.api.org_settings import InMemoryOrgSettings, JsonOrgSettings
     from order_desk.api.orgs import InMemoryOrgStore, SqliteOrgStore
@@ -93,6 +98,8 @@ def _wire_file_stores(app: FastAPI, settings: Settings) -> None:
     app.state.audit = InMemoryAuditLog()
     # jobs do not outlive this process either: the no-database mode is a demo
     app.state.jobs = InMemoryJobQueue()
+    app.state.master = InMemoryMasterStore()
+    seed_demo_master(app.state.master)
     # accounts do not outlive this process, so the demo pair is always there
     app.state.users = InMemoryUserStore()
     seed_demo_users(app.state.users)
@@ -111,8 +118,12 @@ def _wire_rate_limiter(app: FastAPI, settings: Settings) -> None:
 
 
 def _wire_extraction(app: FastAPI, settings: Settings) -> None:
-    """The adapter client, and the full live pipeline when both legs exist:
-    the adapter endpoint (vLLM on Modal) and the prompted router (OpenAI)."""
+    """The adapter client, and what runs live extraction.
+
+    EXTRACTION_BACKEND=api: a model API reads the email and its attachments;
+    it needs OPENAI_API_KEY and nothing else. Otherwise the fine-tuned adapter
+    path, when both of its legs exist: the adapter endpoint (vLLM on Modal)
+    and the prompted router (OpenAI)."""
     if settings.vllm_base_url:
         from order_desk.extract_client import VLLMExtractClient
 
@@ -122,7 +133,15 @@ def _wire_extraction(app: FastAPI, settings: Settings) -> None:
     else:
         app.state.extract_client = None
 
-    if settings.vllm_base_url and os.environ.get("OPENAI_API_KEY"):
+    if settings.extraction_backend == "api":
+        app.state.live_extractor = None
+        if os.environ.get("OPENAI_API_KEY"):
+            from order_desk.api.live_extract import ApiLiveExtractor
+            from order_desk.extract_api.client import ApiExtractClient
+
+            client = ApiExtractClient(settings.extraction_model)
+            app.state.live_extractor = ApiLiveExtractor(client)
+    elif settings.vllm_base_url and os.environ.get("OPENAI_API_KEY"):
         from order_desk.api.live_extract import LiveExtractor
 
         app.state.live_extractor = LiveExtractor(
@@ -162,6 +181,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(members_router)
     app.include_router(jobs_router)
     app.include_router(inbound_router)
+    app.include_router(export_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:3000"],
@@ -184,12 +204,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_host
     )
     _wire_extraction(app, settings)
+    file_sink = None
     if settings.erp_sink_path:
         from order_desk.fulfillment.erp import LocalOrderSink
 
-        app.state.order_sink = LocalOrderSink(settings.erp_sink_path)
-    else:
-        app.state.order_sink = None
+        file_sink = LocalOrderSink(settings.erp_sink_path)
+    app.state.orders = None
+    if settings.database_url:
+        # approved orders live in the database, where an export finds them;
+        # the sink file is still written when one is configured
+        from order_desk.db.orders import SqlOrderStore
+
+        app.state.orders = SqlOrderStore(app.state.db_engine, also=file_sink)
+    app.state.order_sink = app.state.orders or file_sink
     app.state.notifier = build_notifier(settings.slack_webhook_url or None)
     app.state.txt_lookup = dns_txt_lookup
     app.state.worker = Worker(app.state, build_handlers(app.state))

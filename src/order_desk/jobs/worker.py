@@ -16,7 +16,7 @@ import sentry_sdk
 import structlog
 from structlog.contextvars import bound_contextvars
 
-from order_desk.jobs.queue import Job
+from order_desk.jobs.queue import Job, PermanentFailure
 
 # longer than any real job: the adapter can cold-start for minutes
 VISIBILITY_TIMEOUT = timedelta(minutes=15)
@@ -46,7 +46,7 @@ class Worker:
                 result = self._handlers[job.kind](job)
             except Exception as exc:  # the worker must outlive every handler failure
                 error = f"{type(exc).__name__}: {exc}"
-                queue.fail(job.id, error)
+                queue.fail(job.id, error, final=isinstance(exc, PermanentFailure))
                 sentry_sdk.capture_exception(exc)
                 log.warning("job.failed", attempt=job.attempts, error=error)
             else:

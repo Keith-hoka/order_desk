@@ -1,0 +1,2156 @@
+[
+ {
+  "id": "EXC-45B49E05F57F",
+  "subject": "PO PO-73481",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-73481",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Tony Russo",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "10A RCBO 30mA D pls",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40mm conduit coupling (CPL-40)",
+     "quantity": 5,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1474,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "e39107516ed04202a10f8a482d69d211",
+  "sender": "Tony Russo <orders@harboursparks.test>",
+  "customer_name_text": "Harbour Sparks (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "01-pdf.eml"
+ },
+ {
+  "id": "EXC-6B8E56DE28AF",
+  "subject": "order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Marco Bell",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "LED floodlight 150W IP65 (FLD-150)",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "16A three pole MCB",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED downlight 13W 90mm cutout 3000K",
+     "quantity": 12,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "IMG_order.jpg",
+    "media_type": "image/jpeg",
+    "size": 42259,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "066274c46b99461aa1a14da54c6b42a1",
+  "sender": "Marco Bell <orders@hillcrest-ap.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "02-photo.eml"
+ },
+ {
+  "id": "EXC-5E4503A09619",
+  "subject": "Scanned order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-21374",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "1 gang mounting block 34mm white",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "PVC insulation tape 18mm pls",
+     "quantity": 20,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "50mm rigid conduit 4m",
+     "quantity": 30,
+     "unit_text": "length",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "scan.pdf",
+    "media_type": "application/pdf",
+    "size": 34320,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "3a1046a45b4f4b179b93f1057901e176",
+  "sender": "Priya Nair <orders@kelsobuild.test>",
+  "customer_name_text": "Kelso Building Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "03-scan.eml"
+ },
+ {
+  "id": "EXC-E332DED215CE",
+  "subject": "Order form PO-29443",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-29443",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "PVC insulation tape 18mm x 20m green",
+     "quantity": 30,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "25mm rigid conduit 4m grey",
+     "quantity": 100,
+     "unit_text": "length",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40A 30mA RCD 2 pole",
+     "quantity": 1,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "20A rotary isolator IP66",
+     "quantity": 1,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "order-form.xlsx",
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 5076,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "8ece5125064f4f99b09b1e3b3bddc9da",
+  "sender": "Priya Nair <orders@kelsobuild.test>",
+  "customer_name_text": "Kelso Building Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "04-xlsx.eml"
+ },
+ {
+  "id": "EXC-6034A4D1458A",
+  "subject": "Order PO-54463",
+  "body": "Hi,\n\nPlease supply the following:\n\n100 x 25mm rigid conduit 4m (CON-R25)\n25 x 15A 3 pin extension (SKT-15)\n1 x 63A 100mA RCD 2 pls\n6 x weatherproof power point IP53\n\nOur PO PO-54463.\nThanks,\nPriya Nair\nKelso Building Services",
+  "extraction": {
+   "customer_po_text": "PO-54463",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Priya Nair",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "25mm rigid conduit 4m (CON-R25)",
+     "quantity": 100,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "15A 3 pin extension (SKT-15)",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "63A 100mA RCD 2 pls",
+     "quantity": 1,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "weatherproof power point IP53",
+     "quantity": 6,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "fcb9af4518d5403b858284d1ee8048c0",
+  "sender": "Priya Nair <orders@kelsobuild.test>",
+  "customer_name_text": "Kelso Building Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "05-body.eml"
+ },
+ {
+  "id": "EXC-E1242D835999",
+  "subject": "order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Jo Petrovic",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "cable tie 300mm x",
+     "quantity": 15,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40A 30mA RCD 2",
+     "quantity": 1,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "20mm conduit coupling",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 5.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [
+   {
+    "code": "model_unsure",
+    "path": "line_items.0.product_text",
+    "params": {}
+   }
+  ],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "IMG_order.jpg",
+    "media_type": "image/jpeg",
+    "size": 34684,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "266c247532c24ab0bd8d66511f2721d5",
+  "sender": "Jo Petrovic <orders@wattlegrove.test>",
+  "customer_name_text": "Wattle",
+  "picks": {},
+  "resolution": null,
+  "message_file": "06-photo.eml"
+ },
+ {
+  "id": "EXC-3B6EC223083A",
+  "subject": "Order form PO-89806",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-89806",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "32mm flexible corrugated conduit pls",
+     "quantity": 5,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "6 way surface distribution pls",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "JB-55-150",
+     "quantity": 20,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "RCBO-20D",
+     "quantity": 5,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 8.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "order-form.xlsx",
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 5061,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "0d48761080de475bb06d0b758a339fc3",
+  "sender": "Dee Okafor <orders@rapidresponse-elec.test>",
+  "customer_name_text": "Rapid Response Electrical",
+  "picks": {},
+  "resolution": null,
+  "message_file": "07-xlsx.eml"
+ },
+ {
+  "id": "EXC-E148DF7AB734",
+  "subject": "Scanned order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-16636",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "LED-B1500-40",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "extension lead 10A 10m",
+     "quantity": 6,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "scan.pdf",
+    "media_type": "application/pdf",
+    "size": 29270,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "5b3db5b13d454a5ebe3a97b8b03953a4",
+  "sender": "Bree Hammond <orders@coastline-solar.test>",
+  "customer_name_text": "Coastline Solar Installers",
+  "picks": {},
+  "resolution": null,
+  "message_file": "08-scan.eml"
+ },
+ {
+  "id": "EXC-9F0B5EC1238C",
+  "subject": "下单 order",
+  "body": "你好，\n\n麻烦帮我下单 (order please):\n\n40mm conduit elbow 90 x 3\n13W 90mm 灯 x 40\n40A 30mA RCD 2 (RCD-40-30) x 10\n\n这周五前送到 if possible. 谢谢!\n張師傅\nLucky Star Kitchens 福星廚櫃",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "这周五前",
+   "delivery_address_text": null,
+   "buyer_name_text": "張師傅",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "40mm conduit elbow 90",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "13W 90mm 灯",
+     "quantity": 40,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40A 30mA RCD 2 (RCD-40-30)",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "b3b6473ce37f42feb4fabb10274137b3",
+  "sender": "張師傅 <orders@luckystar-kitchens.test>",
+  "customer_name_text": "Lucky Star Kitchens 福星廚櫃",
+  "picks": {},
+  "resolution": null,
+  "message_file": "09-mixed_zh.eml"
+ },
+ {
+  "id": "EXC-EE1F17671006",
+  "subject": "order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Tony Russo",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "10mm single core building",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "junction box IP55 150x110x70mm",
+     "quantity": 6,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "RCBO-10D",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "MISC-222",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "32A RCBO 30mA C (RCBO-32C)",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "IMG_order.jpg",
+    "media_type": "image/jpeg",
+    "size": 48631,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "956d8335b9bc425d8f20fe6b442e1f11",
+  "sender": "Tony Russo <orders@harboursparks.test>",
+  "customer_name_text": "Harbour (demo)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "10-photo.eml"
+ },
+ {
+  "id": "EXC-88178FC4281E",
+  "subject": "PO PO-35616",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-35616",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Glen Tran",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "M25 plain to screwed",
+     "quantity": 2,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "RCD-63-100",
+     "quantity": 2,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "cable tie 100mm x (TIE-100-N)",
+     "quantity": 15,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1509,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "0a6e20bf0212414b9dac03c47740dd84",
+  "sender": "Glen Tran <orders@ironbark-fab.test>",
+  "customer_name_text": "Ironbark Fabrication (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "11-pdf.eml"
+ },
+ {
+  "id": "EXC-6F0CCBE9E1B6",
+  "subject": "Fwd: 客户订单",
+  "body": "见截图",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "明天",
+   "delivery_address_text": null,
+   "buyer_name_text": "王小姐",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "1200mm 40W 灯",
+     "quantity": 20,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "7W 90mm 灯",
+     "quantity": 4,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "1.5mm 100m 电线",
+     "quantity": 10,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "cable duct 40x25mm 4m",
+     "quantity": 25,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 12.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "wechat-screenshot.png",
+    "media_type": "image/png",
+    "size": 48357,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "5269b2c4c51a483f82cabc3ffff82e4c",
+  "sender": "王小姐 <orders@goldenbridge.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "12-chat_zh.eml"
+ },
+ {
+  "id": "EXC-E58D3655C03F",
+  "subject": "Scanned order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-40858",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "MCB-3P63",
+     "quantity": 3,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "CPL-32",
+     "quantity": 2,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "M16 plain to screwed adaptor bag of 20",
+     "quantity": 2,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40A 30mA RCD 2 pole",
+     "quantity": 5,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "32mm conduit saddle",
+     "quantity": 3,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "scan.pdf",
+    "media_type": "application/pdf",
+    "size": 36561,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "de40f9ddb4ef4250b2a0b4201ac89cc8",
+  "sender": "Jo Petrovic <orders@wattlegrove.test>",
+  "customer_name_text": "Wattle Grove Maintenance",
+  "picks": {},
+  "resolution": null,
+  "message_file": "13-scan.eml"
+ },
+ {
+  "id": "EXC-1C885823C088",
+  "subject": "Order form PO-15183",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-15183",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "6.0mm 3 core and (ORG-3C60)",
+     "quantity": 1,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "63A 100mA RCD 2 pls",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "SKT-15",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "50mm rigid conduit 4m grey",
+     "quantity": 50,
+     "unit_text": "length",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "order-form.xlsx",
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 5064,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "00a4fab93aaa4223948538d1218171db",
+  "sender": "Priya Nair <orders@kelsobuild.test>",
+  "customer_name_text": "Kelso Building Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "14-xlsx.eml"
+ },
+ {
+  "id": "EXC-77C00D1589EE",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n10 x RCD-25-30\n10 x LED floodlight 150W IP65 5000K\n\nThanks,\nBree Hammond\nCoastline Solar Installers",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Bree Hammond",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "RCD-25-30",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED floodlight 150W IP65 5000K",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "3bd4c41c80bd449f93f9fba9749fa52c",
+  "sender": "Bree Hammond <orders@coastline-solar.test>",
+  "customer_name_text": "Coastline Solar Installers",
+  "picks": {},
+  "resolution": null,
+  "message_file": "15-body.eml"
+ },
+ {
+  "id": "EXC-AFF54CB69EED",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n2 x 50A double pole MCB\n5 x LED floodlight 30W IP65 5000K\n\nThanks,\nAlan Whitby\nParkside Strata Services",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Alan Whitby",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "50A double pole MCB",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED floodlight 30W IP65 5000K",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "3523221fc58f45a8adb03857c46fc82d",
+  "sender": "Alan Whitby <orders@parkside-strata.test>",
+  "customer_name_text": "Parkside Strata Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "16-body.eml"
+ },
+ {
+  "id": "EXC-A70CC0D511A5",
+  "subject": "Order form PO-61350",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-61350",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "cable tie 200mm x 4.8mm natural bag of 100",
+     "quantity": 50,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "25mm conduit saddle",
+     "quantity": 1,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "cable tie 300mm x",
+     "quantity": 15,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "ADP-M16",
+     "quantity": 2,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "order-form.xlsx",
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 5053,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "bf952e8c878f42f8ae0e7f20f06ba9ee",
+  "sender": "Jo Petrovic <orders@wattlegrove.test>",
+  "customer_name_text": "Wattle Grove Maintenance",
+  "picks": {},
+  "resolution": null,
+  "message_file": "17-xlsx.eml"
+ },
+ {
+  "id": "EXC-5F6685CD3940",
+  "subject": "order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Nadia Farouk",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "MB-2G",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "4mm solar DC cable (SOL-4-100)",
+     "quantity": 1,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "junction box IP66 200x150x100mm (JB-66-200)",
+     "quantity": 4,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "2 gang power point",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "IMG_order.jpg",
+    "media_type": "image/jpeg",
+    "size": 44463,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "a28622619d174bdc94566dd863b4ef0d",
+  "sender": "Nadia Farouk <orders@tworivers-pc.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "18-photo.eml"
+ },
+ {
+  "id": "EXC-FA41FD362F8A",
+  "subject": "下单 order",
+  "body": "你好，\n\n麻烦帮我下单 (order please):\n\n16mm 4m 线管 x 20\n20A 6kA 空气开关 x 10\n63A 6kA 空气开关 x 5\nRCBO-20C x 10\n\n这周五前送到 if possible. 谢谢!\n張師傅\nLucky Star Kitchens 福星廚櫃",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "这周五前",
+   "delivery_address_text": null,
+   "buyer_name_text": "張師傅",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "16mm 4m 线管",
+     "quantity": 20,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "20A 6kA 空气开关",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "63A 6kA 空气开关",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "RCBO-20C",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "899c70ca89de4cabaf1beb1370bc69c7",
+  "sender": "張師傅 <orders@luckystar-kitchens.test>",
+  "customer_name_text": "Lucky Star Kitchens 福星廚櫃",
+  "picks": {},
+  "resolution": null,
+  "message_file": "19-mixed_zh.eml"
+ },
+ {
+  "id": "EXC-5655B618353D",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n30 x 50mm rigid conduit 4m pls\n25 x 1 gang mounting block 34mm white\n25 x SKT-15\n\nThanks,\nPriya Nair\nKelso Building Services",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Priya Nair",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "50mm rigid conduit 4m",
+     "quantity": 30,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "1 gang mounting block 34mm white",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "SKT-15",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "6c91ab8fd5034dcf9663e05338015afe",
+  "sender": "Priya Nair <orders@kelsobuild.test>",
+  "customer_name_text": "Kelso Building Services",
+  "picks": {},
+  "resolution": null,
+  "message_file": "20-body.eml"
+ },
+ {
+  "id": "EXC-ECF106B6ED38",
+  "subject": "Scanned order",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-72771",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "FLD-150",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "weatherproof power point IP53 4 outlet",
+     "quantity": 20,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "JB-66-150",
+     "quantity": 20,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "25A 30mA RCD 2",
+     "quantity": 3,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "scan.pdf",
+    "media_type": "application/pdf",
+    "size": 34440,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "83aeb9bb08be441da6aa03c3f4205fa5",
+  "sender": "Bree Hammond <orders@coastline-solar.test>",
+  "customer_name_text": "Coastline Solar Installers",
+  "picks": {},
+  "resolution": null,
+  "message_file": "21-scan.eml"
+ },
+ {
+  "id": "EXC-520A37009B2C",
+  "subject": "Fwd: 客户订单",
+  "body": "见截图",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "明天",
+   "delivery_address_text": null,
+   "buyer_name_text": "李太太",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "10mm x 40mm nylon pls",
+     "quantity": 2,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "smoke alarm 240V photoelectric",
+     "quantity": 1,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "doorbell transformer 8V",
+     "quantity": 1,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "1 gang mounting block (MB-1G)",
+     "quantity": 15,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "wechat-screenshot.png",
+    "media_type": "image/png",
+    "size": 55606,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "f4b1e3de48594fa2b11b0d20df1c6ad8",
+  "sender": "李太太 <orders@eastwood-light.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "22-chat_zh.eml"
+ },
+ {
+  "id": "EXC-847FFE2A89E3",
+  "subject": "Fwd: 客户订单",
+  "body": "见截图",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "明天",
+   "delivery_address_text": null,
+   "buyer_name_text": "李太太",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "32mm conduit elbow 90 (ELB-32)",
+     "quantity": 5,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "1 gang mounting block",
+     "quantity": 25,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "doorbell transformer 8V",
+     "quantity": 5,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "wechat-screenshot.png",
+    "media_type": "image/png",
+    "size": 49936,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "cb5f04f9e7f04de4a9c6ff165453a3ee",
+  "sender": "李太太 <orders@eastwood-light.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "23-chat_zh.eml"
+ },
+ {
+  "id": "EXC-F7C1FE424824",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n50 x GPO-2G\n3 x 8mm x 40mm nylon (ANC-840)\n10 x CON-R16\n5 x 32A rotary isolator IP66 pls\n4 x LED downlight 7W 90mm cutout 3000K\n\nThanks,\nNadia Farouk\nTwo Rivers Property Care",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Nadia Farouk",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "GPO-2G",
+     "quantity": 50,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "8mm x 40mm nylon (ANC-840)",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "CON-R16",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "32A rotary isolator IP66",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED downlight 7W 90mm cutout 3000K",
+     "quantity": 4,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "e12e2f7acb7f4caeaf1164938a5ac426",
+  "sender": "Nadia Farouk <orders@tworivers-pc.test>",
+  "customer_name_text": "Two Rivers Property Care",
+  "picks": {},
+  "resolution": null,
+  "message_file": "24-body.eml"
+ },
+ {
+  "id": "EXC-3F2BECFE53A3",
+  "subject": "PO PO-41464",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-41464",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Sam O'Dea",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "LED batten 1200mm 40W pls",
+     "quantity": 20,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "63A three pole MCB 6kA",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1476,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "eacc21ebe3b24bb7a3b2e4491725aebc",
+  "sender": "Sam O'Dea <orders@brightway-fit.test>",
+  "customer_name_text": "Brightway Shopfitting (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "25-pdf.eml"
+ },
+ {
+  "id": "EXC-38DA0A9A6AC0",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n25 x GPO-3G\n25 x 15A 3 pin extension (SKT-15)\n\nThanks,\nNadia Farouk\nTwo Rivers Property Care",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Nadia Farouk",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "GPO-3G",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "15A 3 pin extension (SKT-15)",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "cc83477e833645fd8feca85969e5ecbb",
+  "sender": "Nadia Farouk <orders@tworivers-pc.test>",
+  "customer_name_text": "Two Rivers Property Care",
+  "picks": {},
+  "resolution": null,
+  "message_file": "26-body.eml"
+ },
+ {
+  "id": "EXC-22F89037E6D9",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n2 x 32mm cable gland nylon (GLD-32)\n25 x 2 gang power point pls\n15 x MB-6G\n2 x 20A RCBO 30mA D curve 1 pole\n4 x LED batten 1500mm 60W 3000K\n\nThanks,\nDee Okafor\nRapid Response Electrical",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Dee Okafor",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "32mm cable gland nylon (GLD-32)",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "2 gang power point",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "MB-6G",
+     "quantity": 15,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "20A RCBO 30mA D curve 1 pole",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED batten 1500mm 60W 3000K",
+     "quantity": 4,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 10.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "8ee1af146bf440aab637dc838751d6d1",
+  "sender": "Dee Okafor <orders@rapidresponse-elec.test>",
+  "customer_name_text": "Rapid Response Electrical",
+  "picks": {},
+  "resolution": null,
+  "message_file": "27-body.eml"
+ },
+ {
+  "id": "EXC-F47D16B33086",
+  "subject": "Fwd: 客户订单",
+  "body": "见截图",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "明天",
+   "delivery_address_text": null,
+   "buyer_name_text": "王小姐",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "MISC-222",
+     "quantity": 10,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "10A 3 pin extension (SKT-10)",
+     "quantity": 50,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "8mm x 80mm nylon",
+     "quantity": 1,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "25mm conduit saddle",
+     "quantity": 3,
+     "unit_text": "份",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "4 way surface distribution",
+     "quantity": 1,
+     "unit_text": "个",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 18.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "wechat-screenshot.png",
+    "media_type": "image/png",
+    "size": 58626,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "12ea01202f0244a587241816a5053974",
+  "sender": "王小姐 <orders@goldenbridge.test>",
+  "customer_name_text": null,
+  "picks": {},
+  "resolution": null,
+  "message_file": "28-chat_zh.eml"
+ },
+ {
+  "id": "EXC-D58AB27597FB",
+  "subject": "Order form PO-81769",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-81769",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": null,
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "6mm solar DC cable",
+     "quantity": 5,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "6A double pole MCB pls",
+     "quantity": 10,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "JB-55-150",
+     "quantity": 2,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "6 gang mounting block 34mm white",
+     "quantity": 15,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 8.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "order-form.xlsx",
+    "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 5062,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "56f0116ce8af44d2b4be23ca5b15aa99",
+  "sender": "Dee Okafor <orders@rapidresponse-elec.test>",
+  "customer_name_text": "Rapid Response Electrical",
+  "picks": {},
+  "resolution": null,
+  "message_file": "29-xlsx.eml"
+ },
+ {
+  "id": "EXC-17208518A7AE",
+  "subject": "Order PO-17864",
+  "body": "Hi,\n\nPlease supply the following:\n\n3 x 4.0mm twin and earth (TPS-4-100)\n6 x LED batten 600mm 20W\n2 x 40A 100mA RCD 2\n25 x cable tie 100mm x pls\n2 x junction box IP55 200x150x100mm\n\nOur PO PO-17864.\nThanks,\nMei Lin\nNorthgate Electrical Contractors",
+  "extraction": {
+   "customer_po_text": "PO-17864",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Mei Lin",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "4.0mm twin and earth (TPS-4-100)",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED batten 600mm 20W",
+     "quantity": 6,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "40A 100mA RCD 2",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "cable tie 100mm x pls",
+     "quantity": 25,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "junction box IP55 200x150x100mm",
+     "quantity": 2,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 18.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "73c2a77bbe774c37a3bdf9c7f4225388",
+  "sender": "Mei Lin <orders@northgate-elec.test>",
+  "customer_name_text": "Northgate Electrical Contractors",
+  "picks": {},
+  "resolution": null,
+  "message_file": "30-body.eml"
+ },
+ {
+  "id": "EXC-0CB3834F7CD5",
+  "subject": "Order",
+  "body": "Hi,\n\nPlease supply the following:\n\n10 x 4 way surface distribution board\n5 x 32mm conduit coupling pls\n\nThanks,\nBree Hammond\nCoastline Solar Installers",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Bree Hammond",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "4 way surface distribution board",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "32mm conduit coupling",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "f65e5eaf6c52461783467f07172369a5",
+  "sender": "Bree Hammond <orders@coastline-solar.test>",
+  "customer_name_text": "Coastline Solar Installers",
+  "picks": {},
+  "resolution": null,
+  "message_file": "31-body.eml"
+ },
+ {
+  "id": "EXC-8CAF7E161754",
+  "subject": "PO PO-98421",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-98421",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Alan Whitby",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "16mm2 copper cable lug pls",
+     "quantity": 2,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "weatherproof power point IP53",
+     "quantity": 6,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "M20 plain to screwed adaptor bag of 20",
+     "quantity": 10,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "50A double pole MCB",
+     "quantity": 2,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "TIE-300-B",
+     "quantity": 25,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 18.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1617,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "2ee381a64b3340edb1dd7716fa089cfa",
+  "sender": "Alan Whitby <orders@parkside-strata.test>",
+  "customer_name_text": "Parkside Strata Services (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "32-pdf.eml"
+ },
+ {
+  "id": "EXC-742565050AA8",
+  "subject": "PO PO-92729",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-92729",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Jo Petrovic",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "32mm conduit coupling",
+     "quantity": 10,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "cable tie 300mm x",
+     "quantity": 5,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "CPL-20",
+     "quantity": 5,
+     "unit_text": "bag",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1503,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "b6148ef5b7554704a7eb14fc47f8e9e2",
+  "sender": "Jo Petrovic <orders@wattlegrove.test>",
+  "customer_name_text": "Wattle Grove Maintenance (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "33-pdf.eml"
+ },
+ {
+  "id": "EXC-63267724D4AB",
+  "subject": "下单 order",
+  "body": "你好，\n\n麻烦帮我下单 (order please):\n\n8 way surface distribution pls x 5\n35mm2 copper cable lug M8 bag of 25 x 10\n\n这周五前送到 if possible. 谢谢!\n張師傅\nLucky Star Kitchens 福星廚櫃",
+  "extraction": {
+   "customer_po_text": null,
+   "requested_date_text": "这周五前",
+   "delivery_address_text": null,
+   "buyer_name_text": "張師傅",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "8 way surface distribution pls",
+     "quantity": 5,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "35mm2 copper cable lug M8 bag of 25",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 4.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "27280054be1c40c1be0bde53aa996165",
+  "sender": "張師傅 <orders@luckystar-kitchens.test>",
+  "customer_name_text": "Lucky Star Kitchens 福星廚櫃",
+  "picks": {},
+  "resolution": null,
+  "message_file": "34-mixed_zh.eml"
+ },
+ {
+  "id": "EXC-B0CEF700ECD2",
+  "subject": "PO PO-28089",
+  "body": "Please see attached.",
+  "extraction": {
+   "customer_po_text": "PO-28089",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Mei Lin",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "4.0mm twin and earth",
+     "quantity": 5,
+     "unit_text": "roll",
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "LED-D07-40",
+     "quantity": 8,
+     "unit_text": "each",
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 10.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [
+   {
+    "index": 0,
+    "filename": "purchase-order.pdf",
+    "media_type": "application/pdf",
+    "size": 1459,
+    "status": "read",
+    "reason": null
+   }
+  ],
+  "inbound_id": "4715c6a14c5e43baa392228219b5dabc",
+  "sender": "Mei Lin <orders@northgate-elec.test>",
+  "customer_name_text": "Northgate Electrical Contractors (demo data)",
+  "picks": {},
+  "resolution": null,
+  "message_file": "35-pdf.eml"
+ },
+ {
+  "id": "EXC-64B695618A99",
+  "subject": "Order PO-14227",
+  "body": "Hi,\n\nPlease supply the following:\n\n10 x TAPE-RED\n3 x 4mm solar DC cable twin 100m\n\nOur PO PO-14227.\nThanks,\nNadia Farouk\nTwo Rivers Property Care",
+  "extraction": {
+   "customer_po_text": "PO-14227",
+   "requested_date_text": null,
+   "delivery_address_text": null,
+   "buyer_name_text": "Nadia Farouk",
+   "notes": null,
+   "line_items": [
+    {
+     "product_text": "TAPE-RED",
+     "quantity": 10,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    },
+    {
+     "product_text": "4mm solar DC cable twin 100m",
+     "quantity": 3,
+     "unit_text": null,
+     "unit_price_text": null,
+     "item_notes": null
+    }
+   ]
+  },
+  "field_flags": [],
+  "asks": [],
+  "violations": [],
+  "priority": 0.0,
+  "status": "pending",
+  "edits": {},
+  "org_id": "org-demo-electrical",
+  "fulfillment": null,
+  "checks": [],
+  "documents": [],
+  "inbound_id": "3d1ecb00de3346e2a247bb7dfb0637cc",
+  "sender": "Nadia Farouk <orders@tworivers-pc.test>",
+  "customer_name_text": "Two Rivers Property Care",
+  "picks": {},
+  "resolution": null,
+  "message_file": "36-body.eml"
+ }
+]

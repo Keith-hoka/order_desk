@@ -91,6 +91,8 @@ def signup(
     creds: Credentials, request: Request, _: Principal | None = Depends(service_only)
 ) -> UserOut:
     """Register an account that founds its own org and is its admin."""
+    if not request.app.state.settings.signup_open:
+        raise HTTPException(status_code=403, detail="sign-up is closed on this server")
     _checked(creds)
     try:
         user = register(request.app.state.users, creds.email, creds.password, new_org_id(), "admin")

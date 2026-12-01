@@ -9,8 +9,10 @@ from builders import FakeExtractor, FakeImap
 
 from order_desk.api.audit_log import InMemoryAuditLog
 from order_desk.api.config import Settings
+from order_desk.api.master import InMemoryMasterStore
 from order_desk.api.org_settings import InMemoryOrgSettings
 from order_desk.api.review_store import InMemoryReviewStore
+from order_desk.api.users import InMemoryUserStore
 from order_desk.jobs.handlers import build_handlers, live_item_id
 from order_desk.jobs.queue import InMemoryJobQueue
 
@@ -28,6 +30,8 @@ def state(monkeypatch):
         review_store=InMemoryReviewStore([]),
         jobs=InMemoryJobQueue(),
         audit=InMemoryAuditLog(),
+        master=InMemoryMasterStore(),
+        users=InMemoryUserStore(),
         org_settings=org_settings,
         settings=Settings(adapter_model="x", vllm_base_url="", vllm_api_key="", jwt_secret=""),
     )
@@ -158,11 +162,14 @@ def test_pull_mailbox_can_use_the_servers_mailbox(state) -> None:
         imap_username="shared@server.test",
         imap_password="server-pw",
     )
-    job = state.jobs.enqueue("org-b", "pull_mailbox", {"mailbox": "server", "actor": "a"})
+    job = state.jobs.enqueue("org-demo", "pull_mailbox", {"mailbox": "server", "actor": "a"})
+    other = state.jobs.enqueue("org-b", "pull_mailbox", {"mailbox": "server", "actor": "a"})
 
     _run(state, job)
 
     assert ("login", "shared@server.test", "server-pw") in FakeImap.seen
+    with pytest.raises(LookupError):
+        _run(state, other)
 
 
 def test_pull_mailbox_stores_each_message_byte_for_byte(state) -> None:

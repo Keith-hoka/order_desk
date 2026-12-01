@@ -74,6 +74,15 @@ class ReviewItemRow(Base):
     status: Mapped[str] = mapped_column(String(16))
     edits: Mapped[dict] = mapped_column(JSONType)
     fulfillment: Mapped[dict | None] = mapped_column(JSONType)
+    # Phase 13.1; null on rows written before it
+    checks: Mapped[list | None] = mapped_column(JSONType)
+    documents: Mapped[list | None] = mapped_column(JSONType)
+    inbound_id: Mapped[str | None] = mapped_column(String(32))
+    # Phase 13.2
+    sender: Mapped[str | None] = mapped_column(String(320))
+    customer_name_text: Mapped[str | None] = mapped_column(String(255))
+    picks: Mapped[dict | None] = mapped_column(JSONType)
+    resolution: Mapped[dict | None] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -156,3 +165,82 @@ class InboundEmailRow(Base):
     # the original bytes: a text column would force a lossy decode
     raw: Mapped[bytes] = mapped_column(LargeBinary)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProductRow(Base):
+    """An org's product master: what a mention is resolved against."""
+
+    __tablename__ = "products"
+
+    org_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sku: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    unit: Mapped[str] = mapped_column(String(32))
+    moq: Mapped[int | None] = mapped_column(Integer)
+    max_qty: Mapped[int | None] = mapped_column(Integer)
+    price_cents: Mapped[int | None] = mapped_column(BigInteger)
+    active: Mapped[bool] = mapped_column(Boolean)
+
+
+class CustomerRow(Base):
+    """An org's customers, and the addresses and domains each orders from."""
+
+    __tablename__ = "customers"
+
+    org_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    senders: Mapped[list] = mapped_column(JSONType)
+
+
+class AliasRow(Base):
+    """What a mention turned out to mean, learned from the review screen.
+    customer_code is "" for an alias that holds for the whole org."""
+
+    __tablename__ = "aliases"
+
+    org_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    customer_code: Mapped[str] = mapped_column(String(64), primary_key=True)
+    mention: Mapped[str] = mapped_column(String(255), primary_key=True)
+    sku: Mapped[str] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(16))
+    uses: Mapped[int] = mapped_column(Integer)
+
+
+class OrderRow(Base):
+    """An approved order, as sent: what an export writes out."""
+
+    __tablename__ = "orders"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), index=True)
+    item_id: Mapped[str | None] = mapped_column(String(64))
+    order_date: Mapped[str] = mapped_column(String(10))
+    customer_code: Mapped[str | None] = mapped_column(String(64))
+    customer_name: Mapped[str | None] = mapped_column(String(255))
+    customer_po: Mapped[str | None] = mapped_column(Text)
+    delivery_address: Mapped[str | None] = mapped_column(Text)
+    buyer_name: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    amends: Mapped[str | None] = mapped_column(String(32))
+    lines: Mapped[list] = mapped_column(JSONType)
+    total_cents: Mapped[int] = mapped_column(BigInteger)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # the export batch it went out in; null while it waits
+    batch_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    # it amends an order that was already exported: handled by a person
+    changed_after_export: Mapped[bool] = mapped_column(Boolean)
+    # a later order amended it before it was ever exported
+    superseded: Mapped[bool] = mapped_column(Boolean)
+
+
+class ExportBatchRow(Base):
+    __tablename__ = "export_batches"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), index=True)
+    profile: Mapped[str] = mapped_column(String(32))
+    created_by: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    order_count: Mapped[int] = mapped_column(Integer)

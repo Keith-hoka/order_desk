@@ -1,5 +1,7 @@
 """Identity lives in the API: sign-in, sign-up and membership."""
 
+from dataclasses import replace
+
 import pytest
 from builders import ADMIN, REVIEWER, SECRET, SERVICE, auth, make_client
 from db_backends import fresh_engine, sql_urls
@@ -329,3 +331,57 @@ def test_the_service_token_cannot_read_or_change_the_queue() -> None:
     assert client.get("/exceptions", headers=service).status_code == 403
     assert client.delete("/exceptions/EXC-AB12CD", headers=service).status_code == 403
     assert client.get("/jobs", headers=service).status_code == 403
+
+
+def _web_token(email: str, org_id: str, scopes=REVIEWER) -> dict[str, str]:
+    """A token as the web server mints it for a signed-in person."""
+    import time
+
+    import jwt
+
+    now = int(time.time())
+    payload = {
+        "sub": email,
+        "org_id": org_id,
+        "scopes": scopes,
+        "via": "web",
+        "iat": now,
+        "exp": now + 300,
+    }
+    return {"Authorization": f"Bearer {jwt.encode(payload, SECRET, algorithm='HS256')}"}
+
+
+def test_a_removed_member_loses_access_at_once() -> None:
+    """Their browser session lives on for weeks; the API must not."""
+    client = make_client()
+    register(client.app.state.users, "rev@a.test", "password-1", "org-a", "reviewer")
+    token = _web_token("rev@a.test", "org-a")
+    assert client.get("/exceptions", headers=token).status_code == 200
+
+    client.delete("/org/members/rev@a.test", headers=auth(ADMIN, sub="boss@a.test"))
+
+    assert client.get("/exceptions", headers=token).status_code == 401
+
+
+def test_a_web_token_must_match_the_account_it_names() -> None:
+    client = make_client()
+    register(client.app.state.users, "rev@a.test", "password-1", "org-a", "reviewer")
+
+    assert client.get("/exceptions", headers=_web_token("rev@a.test", "org-b")).status_code == 401
+    assert (
+        client.get("/org/audit", headers=_web_token("rev@a.test", "org-a", ADMIN)).status_code
+        == 401
+    )
+    assert client.get("/exceptions", headers=_web_token("ghost@a.test", "org-a")).status_code == 401
+
+
+def test_signup_can_be_closed_once_the_customer_has_their_org() -> None:
+    """On a customer's host a stranger must not found an org and spend the model key."""
+    client = make_client()
+    client.app.state.settings = replace(client.app.state.settings, signup_open=False)
+
+    resp = client.post(
+        "/auth/signup", headers=service, json={"email": "new@corp.test", "password": "password-1"}
+    )
+
+    assert (resp.status_code, resp.json()["detail"]) == (403, "sign-up is closed on this server")

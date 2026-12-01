@@ -1,0 +1,13 @@
+# TLS is automatic: Caddy gets and renews a certificate for APP_DOMAIN.
+{$APP_DOMAIN} {
+	# the mail provider posts inbound email here; nothing else of the API is public
+	handle /api/inbound/* {
+		uri strip_prefix /api
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	# no access log is configured on purpose: the inbound webhook's token is
+	# part of its URL, and the API writes its own request log with it masked
+}

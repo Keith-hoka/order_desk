@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Engine, select, update
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -87,7 +87,12 @@ class SqlJobQueue:
         payload = {"inbound_id": email_id, "actor": actor}
         job = new_job(org_id, "extract_email", payload, self.clock())
         email = InboundEmailRow(
-            id=email_id, org_id=org_id, message_id=message_id, source=source, raw=raw
+            id=email_id,
+            org_id=org_id,
+            message_id=message_id,
+            source=source,
+            raw=raw,
+            received_at=self.clock(),
         )
         try:
             with Session(self._engine) as session, session.begin():
@@ -103,7 +108,15 @@ class SqlJobQueue:
             row = session.get(InboundEmailRow, inbound_id)
             if row is None:
                 return None
-            return InboundEmail(row.id, row.org_id, row.message_id, row.source, row.raw)
+            return InboundEmail(
+                row.id, row.org_id, row.message_id, row.source, row.raw, _utc(row.received_at)
+            )
+
+    def delete_email(self, inbound_id: str) -> None:
+        with Session(self._engine) as session, session.begin():
+            row = session.get(InboundEmailRow, inbound_id)
+            if row is not None:
+                session.delete(row)
 
     def claim(self) -> Job | None:
         now = self.clock()
@@ -134,11 +147,18 @@ class SqlJobQueue:
             row.locked_at = None
             row.finished_at = self.clock()
 
-    def fail(self, job_id: str, error: str) -> None:
+    def received_times(self, inbound_ids: list[str]) -> dict[str, datetime]:
+        stmt = select(InboundEmailRow.id, InboundEmailRow.received_at).where(
+            InboundEmailRow.id.in_(inbound_ids)
+        )
+        with Session(self._engine) as session:
+            return {row.id: _utc(row.received_at) for row in session.execute(stmt)}
+
+    def fail(self, job_id: str, error: str, final: bool = False) -> None:
         with Session(self._engine) as session, session.begin():
             row = session.get(JobRow, job_id, with_for_update=True)
             job = _to_job(row)
-            settle_failure(job, error, self.clock())
+            settle_failure(job, error, self.clock(), final)
             _apply(row, job)
 
     def reclaim_stalled(self, timeout: timedelta) -> int:
@@ -167,3 +187,8 @@ class SqlJobQueue:
         )
         with Session(self._engine) as session:
             return [_to_job(row) for row in session.scalars(stmt)]
+
+    def purge(self, org_id: str) -> None:
+        with Session(self._engine) as session, session.begin():
+            for table in (JobRow, InboundEmailRow):
+                session.execute(delete(table).where(table.org_id == org_id))

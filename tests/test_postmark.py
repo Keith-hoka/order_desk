@@ -120,3 +120,20 @@ def test_emails_without_any_message_id_do_not_share_a_key() -> None:
     second = {**first, "TextBody": "A different order entirely."}
 
     assert message_key(postmark_to_raw(first)) != message_key(postmark_to_raw(second))
+
+
+def test_an_attachment_only_email_is_an_email() -> None:
+    """The order is in the PDF; the body is empty."""
+    import base64
+
+    attachment = {
+        "Name": "po.pdf",
+        "Content": base64.b64encode(b"%PDF-1.7 order").decode(),
+        "ContentType": "application/pdf",
+    }
+    payload = {**PAYLOAD, "TextBody": "", "HtmlBody": "", "Attachments": [attachment]}
+
+    raw = postmark_to_raw(payload)
+
+    assert b"po.pdf" in raw
+    assert standardize_email(raw).body == ""

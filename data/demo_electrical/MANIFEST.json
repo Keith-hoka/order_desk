@@ -1,0 +1,16 @@
+{
+  "seed": 20261201,
+  "products": 225,
+  "customers": 15,
+  "orders": 36,
+  "order_lines": 123,
+  "formats": {
+    "body": 10,
+    "chat_zh": 4,
+    "mixed_zh": 3,
+    "pdf": 6,
+    "photo": 4,
+    "scan": 4,
+    "xlsx": 5
+  }
+}

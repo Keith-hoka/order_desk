@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   clearInboundTokenAction,
+  deleteAliasAction,
   rotateInboundTokenAction,
   saveSsoDomainAction,
   verifySsoDomainAction,
@@ -11,6 +12,8 @@ import {
   saveSlackWebhookAction,
 } from "../actions";
 import type {
+  AliasInfo,
+  ImportResult,
   InboundTokenStatus,
   MailboxSetting,
   SsoDomainStatus,
@@ -392,21 +395,135 @@ function SsoPanel({ sso, isAdmin }: { sso: SsoDomainStatus; isAdmin: boolean }) 
   );
 }
 
+/** The org's own products and customers: what an order's lines and sender
+ *  are matched against. Loaded from the spreadsheet the business already has
+ *  (an export from its accounting or inventory system); columns are found by
+ *  their headers, and rows that cannot be used are listed with the reason. */
+function MasterPanel({ aliases }: { aliases: AliasInfo[] }) {
+  const [result, setResult] = useState<(ImportResult & { kind: string }) | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  function upload(kind: "products" | "customers", file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setResult(null);
+    const form = new FormData();
+    form.append("kind", kind);
+    form.append("file", file);
+    startTransition(async () => {
+      const res = await fetch("/master-import", { method: "POST", body: form });
+      const body = await res.json();
+      if (body.error) setError(body.error);
+      else setResult({ ...body, kind });
+      router.refresh();
+    });
+  }
+
+  function forget(alias: AliasInfo) {
+    startTransition(async () => {
+      const done = await deleteAliasAction(alias.mention, alias.customer_code);
+      if ("error" in done) setError(done.error);
+      router.refresh();
+    });
+  }
+
+  const fileButton =
+    "cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink transition hover:border-ink-faint";
+  return (
+    <section className="rounded-lg border border-line bg-surface p-4">
+      <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-faint">
+        Products and customers — what orders are matched against
+      </p>
+      <p className="mb-3 text-xs text-ink-soft">
+        Upload a .xlsx or .csv exported from your own system. Existing codes are updated, new ones
+        added; nothing is removed.
+      </p>
+      <div className={`flex items-center gap-2 ${pending ? "pointer-events-none opacity-40" : ""}`}>
+        {(["products", "customers"] as const).map((kind) => (
+          <label key={kind} className={fileButton}>
+            Import {kind}
+            <input
+              type="file"
+              accept=".xlsx,.csv"
+              className="hidden"
+              onChange={(e) => {
+                upload(kind, e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      {result && (
+        <div className="mt-3 text-xs text-ink-soft">
+          <p className="text-sage">
+            {result.imported} {result.kind} imported
+            {result.rejected.length > 0 && `, ${result.rejected.length} rows not used:`}
+          </p>
+          <ul className="mt-1 max-h-32 overflow-auto">
+            {result.rejected.map((r) => (
+              <li key={r.row}>
+                row {r.row}: {r.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {aliases.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">
+            Learned from reviews — what a wording means
+          </p>
+          <ul className="max-h-56 overflow-auto text-xs">
+            {aliases
+              .filter((a) => a.source !== "catalogue")
+              .map((a) => (
+                <li
+                  key={`${a.customer_code}|${a.mention}`}
+                  className="flex items-baseline gap-2 border-t border-line-soft py-1"
+                >
+                  <span className="text-ink">&ldquo;{a.mention}&rdquo;</span>
+                  <span className="text-ink-faint">→</span>
+                  <span className="font-mono text-ink">{a.sku}</span>
+                  <span className="text-ink-faint">
+                    {a.customer_code ? `for ${a.customer_code}` : "for everyone"} · used {a.uses}×
+                  </span>
+                  <button
+                    onClick={() => forget(a)}
+                    className="ml-auto text-ink-faint underline hover:text-brick"
+                  >
+                    forget
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+      {error && <p className="mt-2 text-xs text-brick">{error}</p>}
+    </section>
+  );
+}
+
 export function SettingsPanels({
   mailbox,
   webhook,
   inbound,
   ssoDomain,
+  aliases,
   isAdmin,
 }: {
   mailbox: MailboxSetting;
   webhook: WebhookSetting;
   inbound: InboundTokenStatus;
   ssoDomain: SsoDomainStatus;
+  aliases: AliasInfo[];
   isAdmin: boolean;
 }) {
   return (
     <div className="flex flex-col gap-6">
+      {isAdmin && <MasterPanel aliases={aliases} />}
       <MailboxPanel mailbox={mailbox} isAdmin={isAdmin} />
       <InboundPanel inbound={inbound} isAdmin={isAdmin} />
       <SlackPanel webhook={webhook} isAdmin={isAdmin} />

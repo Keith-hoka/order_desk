@@ -32,6 +32,13 @@ def _to_item(row: ReviewItemRow) -> ReviewItem:
         edits=dict(row.edits),
         org_id=row.org_id,
         fulfillment=row.fulfillment,
+        checks=list(row.checks or []),
+        documents=list(row.documents or []),
+        inbound_id=row.inbound_id,
+        sender=row.sender,
+        customer_name_text=row.customer_name_text,
+        picks=dict(row.picks or {}),
+        resolution=row.resolution,
     )
 
 
@@ -49,6 +56,13 @@ def _to_row(item: ReviewItem) -> ReviewItemRow:
         status=item.status.value,
         edits=dict(item.edits),
         fulfillment=item.fulfillment,
+        checks=list(item.checks),
+        documents=list(item.documents),
+        inbound_id=item.inbound_id,
+        sender=item.sender,
+        customer_name_text=item.customer_name_text,
+        picks=dict(item.picks),
+        resolution=item.resolution,
     )
 
 
@@ -96,6 +110,14 @@ class SqlReviewStore:
     def add_item(self, item: ReviewItem) -> None:
         with Session(self._engine) as session, session.begin():
             session.add(_to_row(stamp_legacy_receipt(item)))
+
+    def save_resolution(self, item: ReviewItem) -> None:
+        with Session(self._engine) as session, session.begin():
+            row = session.get(ReviewItemRow, item.id)
+            row.picks = dict(item.picks)
+            row.resolution = item.resolution
+            row.checks = list(item.checks)
+            row.priority = item.priority
 
     def delete_item(self, item_id: str) -> None:
         with Session(self._engine) as session, session.begin():

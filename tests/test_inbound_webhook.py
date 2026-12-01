@@ -207,3 +207,34 @@ def test_the_stored_message_is_the_bytes_that_arrived() -> None:
     queue = client.app.state.jobs
     job = queue.list_recent("org-a")[0]
     assert queue.get_email(job.payload["inbound_id"]).raw == body
+
+
+def test_an_oversized_body_is_refused_before_it_is_read() -> None:
+    """The declared length is enough to say no; the body is not buffered."""
+    client = _client()
+    token = _token(client)
+
+    def body():
+        yield b"Subject: s\r\n\r\n"
+        raise AssertionError("the body was read")
+
+    resp = client.post(
+        f"/inbound/{token}",
+        content=body(),
+        headers={**RFC822, "Content-Length": str(MAX_INBOUND_BYTES + 1)},
+    )
+
+    assert resp.status_code == 413
+
+
+def test_a_body_longer_than_it_claims_is_cut_off() -> None:
+    client = _client()
+    token = _token(client)
+
+    def body():
+        for _ in range(27):
+            yield b"x" * (1024 * 1024)
+
+    resp = client.post(f"/inbound/{token}", content=body(), headers=RFC822)
+
+    assert resp.status_code == 413

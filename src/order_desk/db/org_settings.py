@@ -5,7 +5,13 @@ from __future__ import annotations
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from order_desk.api.org_settings import EMPTY_MAILBOX, NO_CLAIM, DomainTaken, SsoClaim
+from order_desk.api.org_settings import (
+    EMPTY_MAILBOX,
+    NO_CLAIM,
+    ClaimChanged,
+    DomainTaken,
+    SsoClaim,
+)
 from order_desk.db.crypto import SecretBox
 from order_desk.db.models import OrgSettingsRow
 
@@ -90,9 +96,12 @@ class SqlOrgSettings:
             row.sso_domain_token = token or None
             row.sso_domain_verified = False
 
-    def verify_sso_claim(self, org_id: str) -> None:
+    def verify_sso_claim(self, org_id: str, proven: SsoClaim | None = None) -> None:
         with Session(self._engine) as session, session.begin():
             row = session.get(OrgSettingsRow, org_id, with_for_update=True)
+            stored = (row.sso_domain, row.sso_domain_token)
+            if proven is not None and stored != (proven.domain, proven.token):
+                raise ClaimChanged(row.sso_domain or "")
             holder = session.scalars(self._holder(row.sso_domain)).first()
             if holder not in (None, org_id):
                 raise DomainTaken(row.sso_domain)

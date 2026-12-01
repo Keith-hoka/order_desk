@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getInboundToken, getMailbox, getSlackWebhook, getSsoDomain } from "@/lib/api-server";
+import {
+  getInboundToken,
+  getMailbox,
+  getSlackWebhook,
+  getSsoDomain,
+  listAliases,
+} from "@/lib/api-server";
 import { SettingsPanels } from "./settings-panels";
 import type {
+  AliasInfo,
   InboundTokenStatus,
   MailboxSetting,
   SsoDomainStatus,
@@ -17,7 +24,9 @@ export default async function SettingsPage() {
   let webhook: WebhookSetting = { configured: false, masked: null };
   let inbound: InboundTokenStatus = { configured: false };
   let ssoDomain: SsoDomainStatus = { domain: "", verified: false, txt_name: null, txt_value: null };
+  let aliases: AliasInfo[] = [];
   let error: string | null = null;
+  const isAdmin = user?.role === "admin";
   try {
     [mailbox, webhook, inbound, ssoDomain] = await Promise.all([
       getMailbox(),
@@ -25,6 +34,8 @@ export default async function SettingsPage() {
       getInboundToken(),
       getSsoDomain(),
     ]);
+    // what the matcher has learned is the admin's to see and prune
+    if (isAdmin) aliases = await listAliases();
   } catch (e) {
     error = e instanceof Error ? e.message : "unknown error";
   }
@@ -53,7 +64,8 @@ export default async function SettingsPage() {
           webhook={webhook}
           inbound={inbound}
           ssoDomain={ssoDomain}
-          isAdmin={user?.role === "admin"}
+          aliases={aliases}
+          isAdmin={isAdmin}
         />
       )}
     </main>

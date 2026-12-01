@@ -162,7 +162,7 @@ def test_mailbox_env_fallback_reports_server_source() -> None:
         )
     )
     client = TestClient(app)
-    got = client.get("/org/mailbox", headers=_auth(REVIEWER_SCOPES)).json()
+    got = client.get("/org/mailbox", headers=_auth(REVIEWER_SCOPES, org_id="org-demo")).json()
     assert got["configured"] is True
     assert got["source"] == "server"
     assert "env-pw" not in str(got)

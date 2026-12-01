@@ -111,7 +111,7 @@ def test_rejection_is_recorded() -> None:
 def test_blocked_approval_records_nothing() -> None:
     """A 422 changed no state, so there is nothing to attribute."""
     item = order_item("EXC-1")
-    item.extraction["buyer_name_text"] = None
+    item.extraction["line_items"][0]["quantity"] = None
     client = make_client([item])
     resp = client.post(
         "/exceptions/EXC-1/review", headers=auth(), json={"action": "approved", "edits": {}}
