@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import copy
 import hashlib
 import re
 import secrets
@@ -38,6 +39,7 @@ from order_desk.api.review_models import (
     WebhookSettingIn,
     WebhookSettingOut,
 )
+from order_desk.api.review_store import record_review
 from order_desk.api.scopes import require_scope
 from order_desk.api.tenancy import DEMO_ORG_ID
 from order_desk.flywheel.corrections import apply_edits
@@ -734,8 +736,12 @@ def submit_review(
             raise HTTPException(status_code=404, detail="exception not found")
         # a routed-away item (no extraction) validates against the empty
         # skeleton -- approvable only once the reviewer has built the order
-        _resolve(request, current)
-        missing = approve_blockers(current)
+        # the order checked must be the order sent: with this request's
+        # corrections applied, on a copy
+        proposed = copy.deepcopy(current)
+        record_review(proposed, action.action, action.edits)
+        _resolve(request, proposed)
+        missing = approve_blockers(proposed)
         if missing:
             raise HTTPException(
                 status_code=422,

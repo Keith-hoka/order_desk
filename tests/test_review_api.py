@@ -833,3 +833,21 @@ def test_a_failure_while_learning_does_not_void_the_receipt() -> None:
 
     assert resp.json()["fulfillment"]["order_id"]
     assert len(app.state.order_sink.submitted) == 1
+
+
+def test_edits_sent_with_the_approval_are_checked_before_the_send() -> None:
+    """The order checked must be the order sent: an approval that carries
+    corrections is validated with them applied, and a refusal records nothing."""
+    client, app = _app_with_fulfillment([_order_item("EXC-1", "small carton", 50)])
+
+    resp = client.post(
+        "/exceptions/EXC-1/review",
+        headers=_auth(),
+        json={"action": "approved", "edits": {"line_items.0.product_text": "mystery widget xyz"}},
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["missing"] == ["line_items.0.sku"]
+    assert len(app.state.order_sink.submitted) == 0
+    item = client.get("/exceptions/EXC-1", headers=_auth()).json()
+    assert (item["status"], item["edits"]) == ("pending", {})
