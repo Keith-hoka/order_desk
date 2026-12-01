@@ -48,7 +48,8 @@ def ready(request: Request) -> dict:
     answers (when one is configured) and a queue that can be read. /health
     stays the liveness probe and checks nothing."""
     state = request.app.state
-    if getattr(state, "extract_client", None) is None:
+    backends = (getattr(state, name, None) for name in ("extract_client", "live_extractor"))
+    if all(backend is None for backend in backends):
         raise HTTPException(status_code=503, detail="backend not configured")
     checks = {}
     engine = getattr(state, "db_engine", None)
