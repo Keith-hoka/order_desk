@@ -62,6 +62,19 @@ class ReviewItem:
     # recorded fulfilment outcome (FulfillResult shape); an order already
     # submitted to the ERP must not be submitted again on a later approve
     fulfillment: dict | None = None
+    # API-path flags: [{code, path, params}] (order_desk.review.checks)
+    checks: list[dict] = field(default_factory=list)
+    # the message's attachments: [{index, filename, media_type, size, status, reason}]
+    documents: list[dict] = field(default_factory=list)
+    # the stored inbound message this item was read from, if any
+    inbound_id: str | None = None
+    # who sent the message, and the company name written on the document
+    sender: str | None = None
+    customer_name_text: str | None = None
+    # the reviewer's choices: {"customer": code, "lines": {"0": sku}}
+    picks: dict = field(default_factory=dict)
+    # customer and per-line SKU against the org's master (review.resolution)
+    resolution: dict | None = None
 
     @property
     def band_field_count(self) -> int:

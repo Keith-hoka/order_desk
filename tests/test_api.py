@@ -151,3 +151,19 @@ def test_extract_records_a_trace() -> None:
     assert event.output["extraction"]["customer_po_text"] == "PO-4472"
     assert event.metadata["adapter"] == "qwen3-4b-sft-full-r8"
     assert "overall_confidence" in event.metadata
+
+
+def test_ready_with_only_the_api_extraction_backend() -> None:
+    """EXTRACTION_BACKEND=api extracts through live_extractor with no vLLM client."""
+    app = create_app(
+        Settings(
+            adapter_model="x",
+            vllm_base_url="",
+            vllm_api_key="EMPTY",
+            jwt_secret="",
+            redis_url="",
+            rate_limit_per_minute=60,
+        )
+    )
+    app.state.live_extractor = object()
+    assert TestClient(app).get("/ready").json()["status"] == "ready"

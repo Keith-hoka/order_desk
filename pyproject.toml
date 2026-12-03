@@ -8,17 +8,27 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "bcrypt>=5.0.0",
+    "cryptography>=50.0.2",
+    "dnspython>=2.9.2",
     "fastapi>=0.139.0",
     "html2text>=2025.4.15",
     "httpx>=0.28.1",
     "langfuse>=4.13.0",
     "langgraph>=1.2.8",
     "openai>=2.44.0",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.13.4",
     "pyjwt>=2.13.0",
+    "pypdf>=7.2.0",
     "rapidfuzz>=3.14.5",
     "redis>=8.0.1",
+    "sentry-sdk>=3.0.2",
+    "sqlalchemy>=2.1.9",
     "stripe>=15.3.0",
+    "structlog>=26.1.0",
     "uvicorn[standard]>=0.50.2",
 ]
 
@@ -37,14 +47,24 @@ target-version = "py312"
 "src/order_desk/api/review_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 "src/order_desk/api/scopes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 "src/order_desk/api/quota.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"src/order_desk/api/auth_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"src/order_desk/api/job_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"src/order_desk/api/export_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"src/order_desk/api/erp_routes.py" = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+"scripts/build_demo_electrical.py" = ["E501"]  # a data generator: long literal rows
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [dependency-groups]
 dev = [
+    "fpdf2>=2.9.0",
     "modal>=1.5.1",
+    "pillow>=13.0.0",
     "pytest>=9.1.1",
     "ruff>=0.15.20",
     "scikit-learn>=1.9.0",
 ]
+
+[tool.alembic]
+script_location = "src/order_desk/db/migrations"

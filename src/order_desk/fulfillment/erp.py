@@ -48,6 +48,15 @@ class ErpOrder:
     lines: list[ErpLine]
     # order id of the previously submitted order this one amends, if any
     amends: str | None = None
+    # who ordered, from the org's customer master (Phase 13.2)
+    customer_code: str | None = None
+    customer_name: str | None = None
+    # where it came from and what an export needs (Phase 13.4)
+    org_id: str | None = None
+    item_id: str | None = None
+    order_date: str | None = None  # the email's date, ISO
+    notes: str | None = None  # requested date and notes, as the customer wrote them
+    created_by: str | None = None
 
     @property
     def total_cents(self) -> int:

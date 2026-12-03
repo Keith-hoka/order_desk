@@ -1,4 +1,4 @@
-# order_desk extraction service: API + Redis.
+# order_desk extraction service: API + Postgres + Redis.
 # Langfuse is not self-hosted here (it needs Postgres + Clickhouse); use
 # Langfuse Cloud via LANGFUSE_* env, or leave unset for a no-op tracer.
 # The vLLM+LoRA backend is the remote Modal endpoint (VLLM_BASE_URL), not a
@@ -11,11 +11,31 @@ services:
     env_file:
       - .env
     environment:
-      # Override so the app reaches Redis by service name inside the network.
+      # Override so the app reaches its backing services by name inside the
+      # network. The API migrates the schema itself on startup.
       REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql+psycopg://order_desk:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/order_desk
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: order_desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: order_desk
+    volumes:
+      # 18+ keeps its data under /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_desk -d order_desk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   redis:
@@ -26,3 +46,6 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+
+volumes:
+  pgdata:

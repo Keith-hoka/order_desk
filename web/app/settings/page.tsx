@@ -1,8 +1,22 @@
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getMailbox, getSlackWebhook } from "@/lib/api-server";
+import {
+  getErp,
+  getInboundToken,
+  getMailbox,
+  getSlackWebhook,
+  getSsoDomain,
+  listAliases,
+} from "@/lib/api-server";
 import { SettingsPanels } from "./settings-panels";
-import type { MailboxSetting, WebhookSetting } from "@/lib/types";
+import type {
+  AliasInfo,
+  ErpConnection,
+  InboundTokenStatus,
+  MailboxSetting,
+  SsoDomainStatus,
+  WebhookSetting,
+} from "@/lib/types";
 
 export default async function SettingsPage() {
   const session = await auth();
@@ -10,9 +24,22 @@ export default async function SettingsPage() {
 
   let mailbox: MailboxSetting = { configured: false, host: null, address: null };
   let webhook: WebhookSetting = { configured: false, masked: null };
+  let inbound: InboundTokenStatus = { configured: false };
+  let ssoDomain: SsoDomainStatus = { domain: "", verified: false, txt_name: null, txt_value: null };
+  let aliases: AliasInfo[] = [];
+  let erp: ErpConnection = { configured: false, kind: null, name: null, account: null };
   let error: string | null = null;
+  const isAdmin = user?.role === "admin";
   try {
-    [mailbox, webhook] = await Promise.all([getMailbox(), getSlackWebhook()]);
+    [mailbox, webhook, inbound, ssoDomain, erp] = await Promise.all([
+      getMailbox(),
+      getSlackWebhook(),
+      getInboundToken(),
+      getSsoDomain(),
+      getErp(),
+    ]);
+    // what the matcher has learned is the admin's to see and prune
+    if (isAdmin) aliases = await listAliases();
   } catch (e) {
     error = e instanceof Error ? e.message : "unknown error";
   }
@@ -23,7 +50,7 @@ export default async function SettingsPage() {
         <div>
           <h1 className="text-xl font-medium text-ink">Settings</h1>
           <p className="mt-0.5 text-sm text-ink-soft">
-            Your organisation&apos;s mailbox and notification channel
+            Your organisation&apos;s mailbox, inbound webhook and notification channel
           </p>
         </div>
         <Link
@@ -36,7 +63,15 @@ export default async function SettingsPage() {
       {error ? (
         <p className="font-mono text-sm text-ink-soft">{error}</p>
       ) : (
-        <SettingsPanels mailbox={mailbox} webhook={webhook} isAdmin={user?.role === "admin"} />
+        <SettingsPanels
+          mailbox={mailbox}
+          webhook={webhook}
+          inbound={inbound}
+          ssoDomain={ssoDomain}
+          aliases={aliases}
+          erp={erp}
+          isAdmin={isAdmin}
+        />
       )}
     </main>
   );

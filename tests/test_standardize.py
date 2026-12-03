@@ -1,6 +1,7 @@
 from order_desk.ingest.standardize import (
     REPLY_HISTORY_ASK,
     clean_body,
+    message_key,
     standardize_email,
 )
 
@@ -117,3 +118,60 @@ def test_references_parsed() -> None:
     )
     email = standardize_email(raw)
     assert email.references == ["<m1@x.com>", "<m2@x.com>", "<m3@x.com>"]
+
+
+def test_message_key_is_the_message_id() -> None:
+    raw = _eml({"Subject": "s", "Message-ID": "<abc@mail.example>"}, "body")
+    assert message_key(raw) == "<abc@mail.example>"
+
+
+def test_message_key_without_message_id_hashes_the_message() -> None:
+    raw = _eml({"Subject": "s"}, "body")
+    assert message_key(raw).startswith("sha256:")
+    assert message_key(raw) == message_key(raw)
+    assert message_key(raw) != message_key(_eml({"Subject": "s"}, "other body"))
+
+
+def test_message_key_overlong_id_is_hashed() -> None:
+    raw = _eml({"Subject": "s", "Message-ID": "<" + "a" * 300 + "@x>"}, "body")
+    assert message_key(raw).startswith("sha256:")
+
+
+GBK_RAW = (
+    b"Subject: order\r\nFrom: buyer@customer.test\r\nMessage-ID: <gbk-1@customer.test>\r\n"
+    b"Content-Type: text/plain; charset=gbk\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"
+    + "请发 20 箱胶带到仓库".encode("gbk")
+)
+
+
+def test_a_gbk_message_given_as_bytes_is_read_in_its_own_charset() -> None:
+    """Chinese senders often write GBK with 8-bit transfer encoding; decoding
+    the whole message as UTF-8 first would turn the body into mojibake."""
+    std = standardize_email(GBK_RAW)
+
+    assert std.subject == "order"
+    assert std.body == "请发 20 箱胶带到仓库"
+
+
+def test_message_key_reads_bytes() -> None:
+    assert message_key(GBK_RAW) == "<gbk-1@customer.test>"
+
+
+def test_a_big5_message_given_as_bytes_is_read_in_its_own_charset() -> None:
+    raw = (
+        b"Subject: order\r\nContent-Type: text/plain; charset=big5\r\n"
+        b"Content-Transfer-Encoding: 8bit\r\n\r\n" + "請寄 20 箱膠帶到倉庫".encode("big5")
+    )
+
+    assert standardize_email(raw).body == "請寄 20 箱膠帶到倉庫"
+
+
+def test_a_text_attachment_is_not_taken_for_the_body() -> None:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["Subject"] = "order"
+    msg.add_attachment(b"sku,qty\nA-1,5\n", maintype="text", subtype="csv", filename="order.csv")
+    msg.add_attachment("internal note", filename="note.txt")
+
+    assert standardize_email(msg.as_bytes()).body == ""

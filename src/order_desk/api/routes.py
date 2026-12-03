@@ -28,12 +28,37 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _check(probe) -> str:
+    """ "ok", or the name of what went wrong -- a probe reports, it never 500s."""
+    try:
+        probe()
+    except Exception as exc:
+        return type(exc).__name__
+    return "ok"
+
+
+def _ping_database(engine) -> None:
+    with engine.connect() as conn:
+        conn.exec_driver_sql("SELECT 1")
+
+
 @router.get("/ready")
-def ready(request: Request) -> dict[str, str]:
-    client = getattr(request.app.state, "extract_client", None)
-    if client is None:
+def ready(request: Request) -> dict:
+    """Can this instance do its work: an extraction backend, a database that
+    answers (when one is configured) and a queue that can be read. /health
+    stays the liveness probe and checks nothing."""
+    state = request.app.state
+    backends = (getattr(state, name, None) for name in ("extract_client", "live_extractor"))
+    if all(backend is None for backend in backends):
         raise HTTPException(status_code=503, detail="backend not configured")
-    return {"status": "ready"}
+    checks = {}
+    engine = getattr(state, "db_engine", None)
+    if engine is not None:
+        checks["database"] = _check(lambda: _ping_database(engine))
+    checks["queue"] = _check(lambda: state.jobs.list_recent("-", 1))
+    if any(result != "ok" for result in checks.values()):
+        raise HTTPException(status_code=503, detail={"status": "not ready", "checks": checks})
+    return {"status": "ready", "checks": checks}
 
 
 @router.post("/extract", response_model=ExtractResponse)

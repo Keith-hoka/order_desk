@@ -21,6 +21,7 @@ from typing import Protocol
 class NotifyEvent(StrEnum):
     ORDER_SUBMITTED = "order_submitted"
     NEEDS_MAPPING = "needs_mapping"
+    EXTRACTION_FAILED = "extraction_failed"
 
 
 @dataclass

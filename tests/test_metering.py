@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from db_backends import fresh_engine, sql_urls
 
 from order_desk.api.metering import (
     InMemoryMeteringStore,
@@ -8,6 +9,7 @@ from order_desk.api.metering import (
     Usage,
     current_period,
 )
+from order_desk.db.metering import SqlMeteringStore
 
 
 def test_current_period_format() -> None:
@@ -15,11 +17,14 @@ def test_current_period_format() -> None:
     assert current_period(dt) == "2026-07"
 
 
-# run the same behavioural suite against both stores
-@pytest.fixture(params=["memory", "sqlite"])
+# run the same behavioural suite against every store; a param with a URL
+# scheme is the SQL store on that database
+@pytest.fixture(params=["memory", "sqlite", *sql_urls()])
 def store(request, tmp_path):
     if request.param == "memory":
         return InMemoryMeteringStore()
+    if "://" in request.param:
+        return SqlMeteringStore(fresh_engine(request.param))
     return SqliteMeteringStore(tmp_path / "metering.db")
 
 

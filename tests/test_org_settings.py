@@ -1,12 +1,12 @@
 """Per-org settings: the Slack webhook a customer configures from the UI."""
 
 from fastapi.testclient import TestClient
+from store_backend import install_stores
 
 from order_desk.api.app import create_app
 from order_desk.api.auth import issue_token
 from order_desk.api.config import Settings
 from order_desk.api.org_settings import JsonOrgSettings
-from order_desk.api.review_store import InMemoryReviewStore
 from order_desk.review.priority import ReviewItem, ReviewStatus
 
 SECRET = "org-settings-test-secret-32-bytes-ok!"
@@ -49,8 +49,7 @@ def _client(items=None, org_settings=None):
     app = create_app(
         Settings(adapter_model="x", vllm_base_url="", vllm_api_key="EMPTY", jwt_secret=SECRET)
     )
-    if items is not None:
-        app.state.review_store = InMemoryReviewStore(items)
+    install_stores(app, items)
     if org_settings is not None:
         app.state.org_settings = org_settings
     return TestClient(app)
@@ -143,8 +142,30 @@ def test_set_mailbox_never_echoes_password() -> None:
     assert got["configured"] is True
     assert got["address"] == "a@x.com"
     assert got["host"] == "imap.x.com"
+    assert got["source"] == "org"
     assert "sekrit-pw" not in str(got)
     assert "sekrit-pw" not in str(resp.json())
+
+
+def test_mailbox_env_fallback_reports_server_source() -> None:
+    """The credential form must stay available over the env fallback: an org
+    cannot Clear its way past IMAP_*, so hiding the form would lock it out."""
+    app = create_app(
+        Settings(
+            adapter_model="x",
+            vllm_base_url="",
+            vllm_api_key="EMPTY",
+            jwt_secret=SECRET,
+            imap_host="imap.env.com",
+            imap_username="env@x.com",
+            imap_password="env-pw",
+        )
+    )
+    client = TestClient(app)
+    got = client.get("/org/mailbox", headers=_auth(REVIEWER_SCOPES, org_id="org-demo")).json()
+    assert got["configured"] is True
+    assert got["source"] == "server"
+    assert "env-pw" not in str(got)
 
 
 def test_clear_mailbox() -> None:
@@ -167,7 +188,7 @@ class _CapturingImap:
 
     seen: list[tuple] = []
 
-    def __init__(self, host):
+    def __init__(self, host, timeout=None):
         _CapturingImap.seen.append(("host", host))
 
     def login(self, user, password):
@@ -215,8 +236,10 @@ def test_extract_inbox_uses_org_mailbox(monkeypatch) -> None:
         json={"host": "imap.org-mail.com", "address": "orders@org.com", "password": "org-pw"},
     )
     resp = client.post("/exceptions/extract-inbox", headers=_auth(REVIEWER_SCOPES), json={})
-    assert resp.status_code == 200
-    assert len(resp.json()) == 1
+    assert resp.status_code == 202
+    assert [job["kind"] for job in resp.json()] == ["pull_mailbox"]
+    while client.app.state.worker.run_once():
+        pass
     assert ("host", "imap.org-mail.com") in _CapturingImap.seen
     assert ("login", "orders@org.com", "org-pw") in _CapturingImap.seen
 
@@ -304,3 +327,11 @@ def test_approve_notifies_org_webhook_and_failure_keeps_receipt() -> None:
     assert data["fulfillment"]["notify_error"]  # the failed webhook is reported
     assert len(client.app.state.order_sink.submitted) == 1
     assert client.app.state.notifier.sent == []  # org webhook took precedence
+
+
+def test_json_org_settings_keep_the_erp_connection(tmp_path) -> None:
+    path = tmp_path / "org_settings.json"
+    JsonOrgSettings(path).set_erp("org-a", "unleashed", "api-id-123", "key-1")
+
+    assert JsonOrgSettings(path).get_erp("org-a")["account"] == "api-id-123"
+    assert JsonOrgSettings(path).get_erp("org-b")["kind"] == ""

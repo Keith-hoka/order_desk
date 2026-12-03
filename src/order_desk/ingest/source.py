@@ -13,6 +13,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
 
+# a server that accepts the connection and then goes quiet must not hold the
+# worker every org shares
+IMAP_TIMEOUT_SECONDS = 30
+
 
 class EmailSource(Protocol):
     def fetch(self) -> Iterator[str]:
@@ -47,8 +51,14 @@ class ImapSource:
         self._password = password
 
     def fetch(self, limit: int | None = None) -> Iterator[str]:
-        """Yield unseen messages; `limit` keeps only the most recent ones."""
-        conn = imaplib.IMAP4_SSL(self.host)
+        """Yield unseen messages as text; `limit` keeps the most recent ones."""
+        for raw in self.fetch_raw(limit):
+            yield raw.decode("utf-8", errors="replace")
+
+    def fetch_raw(self, limit: int | None = None) -> Iterator[bytes]:
+        """Yield unseen messages exactly as the server sent them: what gets
+        stored, so attachments and non-UTF-8 text survive."""
+        conn = imaplib.IMAP4_SSL(self.host, timeout=IMAP_TIMEOUT_SECONDS)
         try:
             conn.login(self.username, self._password)
             conn.select(self.mailbox)
@@ -58,6 +68,6 @@ class ImapSource:
                 nums = nums[-limit:]  # highest sequence numbers = most recent
             for num in nums:
                 _, msg_data = conn.fetch(num, "(RFC822)")
-                yield msg_data[0][1].decode("utf-8", errors="replace")
+                yield msg_data[0][1]
         finally:
             conn.logout()

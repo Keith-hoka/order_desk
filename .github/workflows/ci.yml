@@ -5,12 +5,30 @@ on:
     branches: [main]
   pull_request:
 
+# no job here writes to the repository
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: order_desk
+          POSTGRES_PASSWORD: order_desk
+          POSTGRES_DB: order_desk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U order_desk -d order_desk_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: "3.12"
           enable-cache: true
@@ -18,5 +36,63 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run pytest -q
+      - name: the same suite on Postgres, API tests on the SQL stores
+        env:
+          TEST_STORE_BACKEND: sql
+          TEST_DATABASE_URL: postgresql+psycopg://order_desk:order_desk@localhost:5432/order_desk_test
+        run: uv run pytest -q
       - name: eval-regression gate
         run: uv run python scripts/check_regression.py
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv sync --locked
+      - run: npm ci
+        working-directory: web
+      - run: npx tsc --noEmit
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      # builds the production app and drives it in a browser against the API
+      - name: smoke test of the production build
+        run: npm run e2e
+        working-directory: web
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: known vulnerabilities in the Python dependencies
+        run: |
+          uv export --no-dev --no-hashes --no-emit-project --format requirements-txt -o requirements.txt
+          uvx pip-audit -r requirements.txt --no-deps --disable-pip
+      - name: known vulnerabilities in the web app's production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: web
+      - name: high-severity findings in our own Python
+        run: uvx bandit -q -r src -lll
+      - name: secrets in the history
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

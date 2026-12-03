@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
+from store_backend import install_stores
 
 from order_desk.api.app import create_app
 from order_desk.api.auth import issue_token
 from order_desk.api.config import Settings
-from order_desk.api.review_store import InMemoryReviewStore
 from order_desk.review.priority import FieldFlag, ReviewItem, ReviewStatus
 
 SECRET = "review-api-test-secret-32-bytes-long!"
@@ -53,7 +53,7 @@ def _app(items, secret=SECRET):
             jwt_secret=secret,
         )
     )
-    app.state.review_store = InMemoryReviewStore(items)
+    install_stores(app, items)
     return TestClient(app)
 
 
@@ -179,6 +179,7 @@ def test_json_store_persists_fulfillment(tmp_path) -> None:
         "unresolved": [],
         "amends": None,
         "for_edits": {},
+        "for_picks": {},
     }
     store.record_fulfillment("x", receipt)
     assert JsonReviewStore(path).get_item("x").fulfillment == receipt
@@ -190,185 +191,6 @@ def test_submit_review_reject() -> None:
         "/exceptions/x/review", headers=_auth(), json={"action": "rejected", "edits": {}}
     )
     assert resp.json()["status"] == "rejected"
-
-
-class _FakeLiveExtractor:
-    def extract(self, subject, body, item_id):
-        from order_desk.review.priority import ReviewItem
-
-        return ReviewItem(
-            id=item_id,
-            subject=subject,
-            body=body,
-            extraction={
-                "customer_po_text": "PO-LIVE",
-                "delivery_address_text": None,
-                "buyer_name_text": None,
-                "requested_date_text": None,
-                "notes": None,
-                "line_items": [],
-            },
-            field_flags=[],
-            asks=[],
-            violations=[],
-            priority=1.0,
-        )
-
-
-def test_live_extract_appends_to_queue() -> None:
-    client = _app([_item("x", 5.0)])
-    client.app.state.live_extractor = _FakeLiveExtractor()
-    resp = client.post(
-        "/exceptions/extract",
-        headers=_auth(),
-        json={"subject": "new order", "body": "20 rolls of tape"},
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["subject"] == "new order"
-    assert data["status"] == "pending"
-    # it is now in the reviewer's queue
-    ids = [it["id"] for it in client.get("/exceptions", headers=_auth()).json()]
-    assert data["id"] in ids
-
-
-def test_live_extract_scoped_to_caller_org() -> None:
-    from order_desk.api.auth import issue_token
-
-    client = _app([])
-    client.app.state.live_extractor = _FakeLiveExtractor()
-    org_a = {"Authorization": f"Bearer {issue_token(SECRET, 'a', org_id='org-a')}"}
-    org_b = {"Authorization": f"Bearer {issue_token(SECRET, 'b', org_id='org-b')}"}
-    created = client.post(
-        "/exceptions/extract", headers=org_a, json={"subject": "s", "body": "b"}
-    ).json()
-    assert created["id"] in [it["id"] for it in client.get("/exceptions", headers=org_a).json()]
-    assert created["id"] not in [it["id"] for it in client.get("/exceptions", headers=org_b).json()]
-
-
-class _FakeInboxImap:
-    """Fake imaplib.IMAP4_SSL serving two unseen order emails."""
-
-    def __init__(self, host):
-        self.host = host
-
-    def login(self, user, password):
-        return "OK", []
-
-    def select(self, mailbox):
-        return "OK", []
-
-    def search(self, charset, criteria):
-        return "OK", [b"1 2"]
-
-    def fetch(self, num, parts):
-        raw = (
-            f"Subject: order {num.decode()}\r\nFrom: c@x.com\r\n\r\n"
-            f"please send {num.decode()} boxes"
-        ).encode()
-        return "OK", [(b"1 (RFC822 {10}", raw), b")"]
-
-    def logout(self):
-        return "BYE", []
-
-
-def _mailbox_app(items, live_extractor=None):
-    app = create_app(
-        Settings(
-            adapter_model="x",
-            vllm_base_url="",
-            vllm_api_key="EMPTY",
-            jwt_secret=SECRET,
-            imap_host="imap.example.com",
-            imap_username="orders@example.com",
-            imap_password="pw",
-        )
-    )
-    app.state.review_store = InMemoryReviewStore(items)
-    app.state.live_extractor = live_extractor
-    return TestClient(app)
-
-
-class _FakeRawExtractor:
-    def extract_raw(self, raw, item_id):
-        from order_desk.review.priority import ReviewItem
-
-        subject = raw.splitlines()[0].removeprefix("Subject: ")
-        return ReviewItem(
-            id=item_id,
-            subject=subject,
-            body=raw,
-            extraction=None,
-            field_flags=[],
-            asks=[],
-            violations=[],
-            priority=1.0,
-        )
-
-
-def test_extract_inbox_pulls_recent_unseen(monkeypatch) -> None:
-    import imaplib
-
-    monkeypatch.setattr(imaplib, "IMAP4_SSL", _FakeInboxImap)
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "orders@example.com"}
-    )
-    assert resp.status_code == 200
-    created = resp.json()
-    assert len(created) == 2
-    assert {c["subject"] for c in created} == {"order 1", "order 2"}
-    ids = [it["id"] for it in client.get("/exceptions", headers=_auth()).json()]
-    assert all(c["id"] in ids for c in created)
-
-
-class _CapturingImap(_FakeInboxImap):
-    """Records what credentials the connection was opened with."""
-
-    seen: list[tuple] = []
-
-    def __init__(self, host):
-        super().__init__(host)
-        _CapturingImap.seen.append(("host", host))
-
-    def login(self, user, password):
-        _CapturingImap.seen.append(("login", user, password))
-        return "OK", []
-
-
-def test_extract_inbox_uses_reviewer_credentials(monkeypatch) -> None:
-    """A reviewer without .env access supplies their own mailbox per request.
-
-    The credentials are request-scoped: used for the connection, never stored.
-    """
-    import imaplib
-
-    monkeypatch.setattr(imaplib, "IMAP4_SSL", _CapturingImap)
-    _CapturingImap.seen.clear()
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox",
-        headers=_auth(),
-        json={
-            "address": "reviewer@own-mail.com",
-            "host": "imap.own-mail.com",
-            "password": "own-app-password",
-        },
-    )
-    assert resp.status_code == 200
-    assert len(resp.json()) == 2
-    assert ("host", "imap.own-mail.com") in _CapturingImap.seen
-    assert ("login", "reviewer@own-mail.com", "own-app-password") in _CapturingImap.seen
-
-
-def test_extract_inbox_password_without_host_is_rejected() -> None:
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox",
-        headers=_auth(),
-        json={"address": "reviewer@own-mail.com", "password": "pw"},
-    )
-    assert resp.status_code == 400
 
 
 def test_delete_live_item() -> None:
@@ -398,29 +220,6 @@ def test_delete_missing_or_cross_org_is_404() -> None:
     assert client.delete("/exceptions/nope", headers=_auth()).status_code == 404
     org_b = {"Authorization": f"Bearer {issue_token(SECRET, 'b', org_id='org-b')}"}
     assert client.delete("/exceptions/EXC-AB12CD", headers=org_b).status_code == 404
-
-
-def test_extract_inbox_rejects_unknown_address() -> None:
-    client = _mailbox_app([], live_extractor=_FakeRawExtractor())
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "other@example.com"}
-    )
-    assert resp.status_code == 400
-
-
-def test_extract_inbox_503_without_imap_config() -> None:
-    client = _app([])
-    client.app.state.live_extractor = _FakeRawExtractor()
-    resp = client.post(
-        "/exceptions/extract-inbox", headers=_auth(), json={"address": "orders@example.com"}
-    )
-    assert resp.status_code == 503
-
-
-def test_live_extract_503_when_not_configured() -> None:
-    client = _app([_item("x", 5.0)])
-    resp = client.post("/exceptions/extract", headers=_auth(), json={"subject": "s", "body": "b"})
-    assert resp.status_code == 503
 
 
 def test_review_requires_auth() -> None:
@@ -488,7 +287,7 @@ def _app_with_fulfillment(items):
             jwt_secret=SECRET,
         )
     )
-    app.state.review_store = InMemoryReviewStore(items)
+    install_stores(app, items)
 
     class FakeSink:
         def __init__(self):
@@ -776,16 +575,19 @@ def test_fulfillment_survives_refresh() -> None:
     assert got["fulfillment"]["order_id"] == "ORD-APITEST"
 
 
-def test_held_order_retries_on_next_approve() -> None:
-    """A held order never reached the ERP, so re-approving may retry it."""
+def test_an_unresolved_product_blocks_approve_at_that_line() -> None:
+    """An unknown product is caught on the screen, before the send: it is no
+    longer discovered as a hold after approve, when it is too late to fix."""
     client, app = _app_with_fulfillment([_order_item("EXC-2", "mystery widget xyz", 50)])
-    for _ in range(2):
-        resp = client.post(
-            "/exceptions/EXC-2/review", headers=_auth(), json={"action": "approved", "edits": {}}
-        )
-    assert resp.json()["fulfillment"]["reason"] == "held_for_mapping"
+
+    resp = client.post(
+        "/exceptions/EXC-2/review", headers=_auth(), json={"action": "approved", "edits": {}}
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["missing"] == ["line_items.0.sku"]
     assert len(app.state.order_sink.submitted) == 0
-    assert len(app.state.notifier.sent) == 2  # fulfilment ran both times
+    assert len(app.state.notifier.sent) == 0
 
 
 def test_delete_spurious_line_then_approve_submits() -> None:
@@ -814,30 +616,79 @@ def test_delete_spurious_line_then_approve_submits() -> None:
     assert len(app.state.order_sink.submitted[0].lines) == 1
 
 
-def test_held_response_carries_quantity_issues() -> None:
-    """A hold caused by a quantity rule must say so, not hold silently."""
+def test_a_quantity_outside_the_products_range_flags_but_does_not_hold() -> None:
+    """Below the minimum order is for a person to weigh, not a block."""
     client, app = _app_with_fulfillment([_order_item("EXC-1", "small carton", 1)])  # moq 25
+
+    listed = client.get("/exceptions", headers=_auth()).json()[0]
     resp = client.post(
         "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
     )
-    f = resp.json()["fulfillment"]
-    assert f["submitted"] is False
-    assert f["unresolved"] == []
-    assert any("below_moq" in issue for issue in f["issues"])
-    assert len(app.state.order_sink.submitted) == 0
+
+    assert [c["code"] for c in listed["checks"]] == ["quantity_below_moq"]
+    assert resp.json()["fulfillment"]["submitted"] is True
+    assert len(app.state.order_sink.submitted) == 1
 
 
-def test_approve_unresolved_holds() -> None:
+def test_a_picked_sku_unblocks_the_line_and_is_what_gets_sent() -> None:
     client, app = _app_with_fulfillment([_order_item("EXC-2", "mystery widget xyz", 50)])
+    sku = client.get("/org/products?q=", headers=_auth()).json()[0]["sku"]
+
+    picked = client.put(
+        "/exceptions/EXC-2/picks",
+        headers=_auth(),
+        json={"customer": "CUST-0001", "lines": {"0": sku}},
+    )
     resp = client.post(
         "/exceptions/EXC-2/review", headers=_auth(), json={"action": "approved", "edits": {}}
     )
-    data = resp.json()
-    assert data["status"] == "approved"  # approval still succeeds
-    assert data["fulfillment"]["submitted"] is False
-    assert data["fulfillment"]["reason"] == "held_for_mapping"
-    assert "mystery widget xyz" in data["fulfillment"]["unresolved"]
-    assert len(app.state.order_sink.submitted) == 0  # nothing submitted
+
+    assert picked.json()["resolution"]["lines"][0]["method"] == "pick"
+    assert resp.json()["fulfillment"]["submitted"] is True
+    assert app.state.order_sink.submitted[0].lines[0].sku == sku
+
+
+def test_an_order_from_an_unknown_customer_cannot_be_approved() -> None:
+    item = _order_item("EXC-1", "small carton", 50)
+    item.sender = "stranger@nowhere.test"
+    client, app = _app_with_fulfillment([item])
+
+    resp = client.post(
+        "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["missing"] == ["customer"]
+
+
+def test_a_pick_is_learned_for_the_next_order_from_that_customer() -> None:
+    first = _order_item("EXC-1", "mystery widget xyz", 50)
+    second = _order_item("EXC-2", "Mystery  Widget XYZ", 30)
+    client, app = _app_with_fulfillment([first, second])
+    sku = client.get("/org/products?q=", headers=_auth()).json()[0]["sku"]
+    client.put(
+        "/exceptions/EXC-1/picks",
+        headers=_auth(),
+        json={"customer": "CUST-0001", "lines": {"0": sku}},
+    )
+    client.post(
+        "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+    )
+
+    client.put("/exceptions/EXC-2/picks", headers=_auth(), json={"customer": "CUST-0001"})
+    listed = {it["id"]: it for it in client.get("/exceptions", headers=_auth()).json()}
+
+    line = listed["EXC-2"]["resolution"]["lines"][0]
+    assert (line["sku"], line["method"]) == (sku, "alias")
+
+
+def test_a_pick_of_something_that_does_not_exist_is_refused() -> None:
+    client, _ = _app_with_fulfillment([_order_item("EXC-1", "small carton", 50)])
+
+    bad_sku = client.put("/exceptions/EXC-1/picks", headers=_auth(), json={"lines": {"0": "NOPE"}})
+    bad_customer = client.put("/exceptions/EXC-1/picks", headers=_auth(), json={"customer": "X"})
+
+    assert (bad_sku.status_code, bad_customer.status_code) == (400, 400)
 
 
 def test_reject_does_not_fulfill() -> None:
@@ -849,3 +700,154 @@ def test_reject_does_not_fulfill() -> None:
     assert data["status"] == "rejected"
     assert data["fulfillment"] is None  # only approve fulfills
     assert len(app.state.order_sink.submitted) == 0
+
+
+def test_products_and_customers_are_the_callers_orgs_only() -> None:
+    from order_desk.api.auth import issue_token
+    from order_desk.api.master import MasterCustomer, MasterProduct
+
+    client = _app([])
+    master = client.app.state.master
+    master.upsert_products("org-z", [MasterProduct("ZZZ-1", "only org z has this", "each")])
+    master.upsert_customers("org-z", [MasterCustomer("Z001", "Only Org Z")])
+    org_a = {"Authorization": f"Bearer {issue_token(SECRET, 'a', org_id='org-a')}"}
+    org_z = {"Authorization": f"Bearer {issue_token(SECRET, 'z', org_id='org-z')}"}
+
+    assert client.get("/org/products?q=only org z", headers=org_a).json() == []
+    assert [p["sku"] for p in client.get("/org/products?q=only", headers=org_z).json()] == ["ZZZ-1"]
+    assert "Z001" not in [c["code"] for c in client.get("/org/customers", headers=org_a).json()]
+    assert client.get("/org/products").status_code == 401
+
+
+def test_the_orgs_own_address_is_never_learned_as_a_customer() -> None:
+    from order_desk.api.users import UserRecord
+
+    item = _order_item("EXC-1", "small carton", 50)
+    item.sender = "sales@wholesaler.test"
+    item.picks = {"customer": "CUST-0001", "lines": {}}
+    client, app = _app_with_fulfillment([item])
+    app.state.users.add(UserRecord("boss@wholesaler.test", "org-demo", "admin"), None)
+
+    resp = client.post(
+        "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+    )
+
+    assert resp.json()["fulfillment"]["submitted"] is True
+    senders = app.state.master.get_customer("org-demo", "CUST-0001").senders
+    assert "sales@wholesaler.test" not in senders
+
+
+def test_a_picked_customer_learns_an_outside_sender() -> None:
+    item = _order_item("EXC-1", "small carton", 50)
+    item.sender = "New Buyer <new.buyer@elsewhere.test>"
+    item.picks = {"customer": "CUST-0001", "lines": {}}
+    client, app = _app_with_fulfillment([item])
+
+    client.post(
+        "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+    )
+
+    senders = app.state.master.get_customer("org-demo", "CUST-0001").senders
+    assert "new.buyer@elsewhere.test" in senders
+
+
+def test_a_new_org_needs_no_header_fields_to_approve() -> None:
+    """Real orders rarely state a PO, an address, a buyer and a date; only the
+    demo org keeps that rule."""
+    from order_desk.api.auth import issue_token
+
+    item = _order_item("EXC-1", "small carton", 50)
+    item.org_id = "org-a"
+    for name in ("customer_po_text", "delivery_address_text", "buyer_name_text"):
+        item.extraction[name] = None
+    item.extraction["requested_date_text"] = None
+    client, app = _app_with_fulfillment([item])
+    org_a = {"Authorization": f"Bearer {issue_token(SECRET, 'a', org_id='org-a')}"}
+
+    resp = client.post(
+        "/exceptions/EXC-1/review", headers=org_a, json={"action": "approved", "edits": {}}
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["fulfillment"]["submitted"] is True
+
+
+def test_an_item_says_what_stops_its_approval() -> None:
+    blocked = _order_item("EXC-1", "mystery widget xyz", None)
+    blocked.sender = "stranger@nowhere.test"
+    client = _app([blocked, _order_item("EXC-2", "small carton", 50)])
+
+    listed = {it["id"]: it for it in client.get("/exceptions", headers=_auth()).json()}
+
+    assert listed["EXC-1"]["blockers"] == ["customer", "line_items.0.quantity", "line_items.0.sku"]
+    assert listed["EXC-2"]["blockers"] == []
+
+
+def test_a_pick_on_a_line_deleted_afterwards_cannot_cause_a_second_order() -> None:
+    """The receipt is recorded before anything is learned: a failure while
+    learning must never leave an order in the ERP without its receipt, with
+    Approve still armed to send it again."""
+    item = _order_item("EXC-1", "small carton", 50)
+    item.extraction["line_items"].append({**item.extraction["line_items"][0]})
+    client, app = _app_with_fulfillment([item])
+    sku = client.get("/org/products?q=", headers=_auth()).json()[0]["sku"]
+    client.put(
+        "/exceptions/EXC-1/picks",
+        headers=_auth(),
+        json={"customer": "CUST-0001", "lines": {"1": sku}},
+    )
+    client.post(
+        "/exceptions/EXC-1/review",
+        headers=_auth(),
+        json={"action": "edited", "edits": {"line_items.1": "__deleted__"}},
+    )
+
+    for _ in range(2):
+        resp = client.post(
+            "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+        )
+
+    assert resp.json()["fulfillment"]["submitted"] is True
+    assert len(app.state.order_sink.submitted) == 1
+
+
+def test_a_failure_while_learning_does_not_void_the_receipt() -> None:
+    client, app = _app_with_fulfillment([_order_item("EXC-1", "small carton", 50)])
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("alias store is down")
+
+    app.state.master.learn_sender = broken
+    app.state.master.learn_alias = broken
+    sku = client.get("/org/products?q=", headers=_auth()).json()[0]["sku"]
+    client.put(
+        "/exceptions/EXC-1/picks",
+        headers=_auth(),
+        json={"customer": "CUST-0001", "lines": {"0": sku}},
+    )
+
+    for _ in range(2):
+        resp = client.post(
+            "/exceptions/EXC-1/review", headers=_auth(), json={"action": "approved", "edits": {}}
+        )
+
+    assert resp.json()["fulfillment"]["order_id"]
+    assert len(app.state.order_sink.submitted) == 1
+
+
+def test_edits_sent_with_the_approval_are_checked_before_the_send() -> None:
+    """The order checked must be the order sent: an approval that carries
+    corrections is validated with them applied, and a refusal records nothing."""
+    client, app = _app_with_fulfillment([_order_item("EXC-1", "small carton", 50)])
+
+    resp = client.post(
+        "/exceptions/EXC-1/review",
+        headers=_auth(),
+        json={"action": "approved", "edits": {"line_items.0.product_text": "mystery widget xyz"}},
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["missing"] == ["line_items.0.sku"]
+    assert len(app.state.order_sink.submitted) == 0
+    item = client.get("/exceptions/EXC-1", headers=_auth()).json()
+    assert (item["status"], item["edits"]) == ("pending", {})

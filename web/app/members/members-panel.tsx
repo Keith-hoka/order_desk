@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { createUserAction, removeUserAction, type MemberActionResult } from "./actions";
-import type { User } from "@/lib/users";
+import type { User } from "@/lib/types";
 
 const EMPTY: MemberActionResult = {};
 

@@ -43,3 +43,8 @@ next-env.d.ts
 
 # UI user accounts (SQLite)
 users.db
+
+# end-to-end smoke test
+/e2e/.tmp/
+/test-results/
+/playwright-report/

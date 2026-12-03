@@ -1,0 +1,130 @@
+# order_desk in production on one VM: API, worker, review UI, Postgres, a
+# nightly database backup, and a proxy that gets and renews the TLS
+# certificate. See docs/deploy.md.
+#
+#   cd deploy && cp .env.example .env    # fill it in
+#   docker compose -f compose.prod.yml up -d --build
+services:
+  proxy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  api:
+    build: ..
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://order_desk:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/order_desk
+      # the worker service runs the jobs; the API only queues them
+      WORKER_EMBEDDED: "0"
+      PUBLIC_API_URL: https://${APP_DOMAIN}/api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # healthy once the schema is migrated and the server answers
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    restart: unless-stopped
+
+  worker:
+    build: ..
+    command: ["python", "-m", "order_desk.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://order_desk:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/order_desk
+      # the API has already migrated the schema
+      DB_AUTO_MIGRATE: "0"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ../web
+    environment:
+      API_BASE: http://api:8000
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      AUTH_URL: https://${APP_DOMAIN}
+      AUTH_TRUST_HOST: "true"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: order_desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: order_desk
+    volumes:
+      # 18+ keeps its data under /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_desk -d order_desk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backup:
+    image: postgres:18
+    command: ["sh", "/backup.sh"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      # dumps land beside this file, where they can be copied off the machine
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # unhealthy when the newest dump is more than 26 hours old
+      test: ["CMD-SHELL", "find /backups -name 'order_desk-*.dump' -mmin -1560 | grep -q ."]
+      interval: 1h
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+    restart: unless-stopped
+
+  # Copies the dumps off this machine. On only when asked for:
+  #   docker compose -f compose.prod.yml --profile offsite up -d
+  offsite:
+    profiles: ["offsite"]
+    image: rclone/rclone:1
+    entrypoint: ["sh", "/offsite.sh"]
+    env_file: .env
+    volumes:
+      - ./offsite.sh:/offsite.sh:ro
+      - ./backups:/backups
+    depends_on:
+      - backup
+    healthcheck:
+      # unhealthy when no copy has worked for three hours
+      test: ["CMD-SHELL", "find /backups -name .offsite-ok -mmin -180 | grep -q ."]
+      interval: 30m
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:

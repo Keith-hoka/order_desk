@@ -13,7 +13,7 @@ from order_desk.pipeline.build import run_email
 from order_desk.pipeline.policy import PipelineState
 
 
-def process_raw(app, raw: str) -> PipelineState:
+def process_raw(app, raw: str | bytes) -> PipelineState:
     """Standardize one raw email and run it through the pipeline."""
     std = standardize_email(raw)
     state = run_email(app, std.subject, std.body)

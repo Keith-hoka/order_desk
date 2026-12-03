@@ -2,9 +2,33 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "api-demo",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "JWT_SECRET=$(grep '^JWT_SECRET=' .env | cut -d= -f2-) OPENAI_API_KEY=$(grep '^OPENAI_API_KEY=' .env | cut -d= -f2-) EXTRACTION_BACKEND=api DATABASE_URL=sqlite:///data/preview_demo.db ERP_SINK_PATH=data/preview_erp_orders.json uv run uvicorn order_desk.api.app:app --port 8000"
+      ],
+      "port": 8000
+    },
+    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
+      "cwd": "web",
+      "port": 3000
+    },
+    {
+      "name": "web-sso",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "AUTH_OIDC_ISSUER=http://localhost:9400",
+        "AUTH_OIDC_ID=order-desk",
+        "AUTH_OIDC_SECRET=mock-secret",
+        "AUTH_OIDC_NAME=Mock IdP",
+        "npm",
+        "run",
+        "dev"
+      ],
       "cwd": "web",
       "port": 3000
     }

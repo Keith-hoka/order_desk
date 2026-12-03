@@ -41,6 +41,13 @@ def item_from_dict(d: dict) -> ReviewItem:
         edits=d.get("edits", {}),
         org_id=d.get("org_id", DEMO_ORG_ID),
         fulfillment=d.get("fulfillment"),
+        checks=d.get("checks", []),
+        documents=d.get("documents", []),
+        inbound_id=d.get("inbound_id"),
+        sender=d.get("sender"),
+        customer_name_text=d.get("customer_name_text"),
+        picks=d.get("picks", {}),
+        resolution=d.get("resolution"),
     )
 
 
@@ -56,6 +63,10 @@ class ReviewStore(Protocol):
     ) -> ReviewItem | None: ...
     def record_fulfillment(self, item_id: str, fulfillment: dict) -> None: ...
     def add_item(self, item: ReviewItem) -> None: ...
+    def save_resolution(self, item: ReviewItem) -> None:
+        """Persist the item's picks, resolution, checks and priority."""
+        ...
+
     def delete_item(self, item_id: str) -> None: ...
 
 
@@ -71,7 +82,7 @@ def _effective_status(action: ReviewStatus, edits: dict[str, str]) -> ReviewStat
     return action
 
 
-def _record_review(item: ReviewItem, action: ReviewStatus, edits: dict[str, str]) -> None:
+def record_review(item: ReviewItem, action: ReviewStatus, edits: dict[str, str]) -> None:
     """Approving an already-edited item confirms the corrected version.
 
     The status becomes approved -- the reviewer's decision -- but the edits
@@ -87,17 +98,22 @@ def _record_review(item: ReviewItem, action: ReviewStatus, edits: dict[str, str]
     item.edits = dict(edits)
 
 
-def _migrate_fulfillment(item: ReviewItem) -> ReviewItem:
-    """Stamp legacy fulfilment records (pre-for_edits) at load time.
+def stamp_legacy_receipt(item: ReviewItem) -> ReviewItem:
+    """Stamp a legacy fulfilment record (pre-for_edits) as it enters a store.
 
     Such a record was fulfilled with whatever the item's edits were when it was
-    written, so it covers the edits as loaded -- and only those. Stamping once
-    here (rather than treating it as always-current at comparison time) lets
-    later corrections re-open fulfilment instead of being frozen out forever.
+    written, so it covers the edits it arrives with -- and only those. Stamping
+    once on the way in (rather than treating it as always-current at comparison
+    time) lets later corrections re-open fulfilment instead of being frozen out
+    forever. Every store applies this, so none ever holds an unstamped receipt.
     """
     if item.fulfillment is not None and "for_edits" not in item.fulfillment:
         item.fulfillment["for_edits"] = dict(item.edits)
         item.fulfillment.setdefault("amends", None)
+    # likewise for a receipt from before picks existed: it covers the picks
+    # the item arrives with
+    if item.fulfillment is not None and "for_picks" not in item.fulfillment:
+        item.fulfillment["for_picks"] = dict(item.picks)
     return item
 
 
@@ -116,7 +132,7 @@ def _visible(item: ReviewItem | None, org_id: str | None) -> ReviewItem | None:
 
 class InMemoryReviewStore:
     def __init__(self, items: list[ReviewItem]) -> None:
-        self._items = {it.id: _migrate_fulfillment(it) for it in items}
+        self._items = {it.id: stamp_legacy_receipt(it) for it in items}
 
     def list_items(self, org_id: str | None = None) -> list[ReviewItem]:
         items = list(self._items.values())
@@ -137,13 +153,16 @@ class InMemoryReviewStore:
         item = _visible(self._items.get(item_id), org_id)
         if item is None:
             return None
-        _record_review(item, action, edits)
+        record_review(item, action, edits)
         return item
 
     def record_fulfillment(self, item_id: str, fulfillment: dict) -> None:
         self._items[item_id].fulfillment = fulfillment
 
     def add_item(self, item: ReviewItem) -> None:
+        self._items[item.id] = stamp_legacy_receipt(item)
+
+    def save_resolution(self, item: ReviewItem) -> None:
         self._items[item.id] = item
 
     def delete_item(self, item_id: str) -> None:
@@ -156,7 +175,7 @@ class JsonReviewStore:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
         data = json.loads(self.path.read_text(encoding="utf-8"))
-        self._items = {d["id"]: _migrate_fulfillment(item_from_dict(d)) for d in data}
+        self._items = {d["id"]: stamp_legacy_receipt(item_from_dict(d)) for d in data}
 
     def _persist(self) -> None:
         data = [item_to_dict(it) for it in self._items.values()]
@@ -181,7 +200,7 @@ class JsonReviewStore:
         item = _visible(self._items.get(item_id), org_id)
         if item is None:
             return None
-        _record_review(item, action, edits)
+        record_review(item, action, edits)
         self._persist()
         return item
 
@@ -190,6 +209,10 @@ class JsonReviewStore:
         self._persist()
 
     def add_item(self, item: ReviewItem) -> None:
+        self._items[item.id] = stamp_legacy_receipt(item)
+        self._persist()
+
+    def save_resolution(self, item: ReviewItem) -> None:
         self._items[item.id] = item
         self._persist()
 

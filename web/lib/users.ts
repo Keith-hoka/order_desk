@@ -1,110 +1,100 @@
 /**
- * UI-side user store (Phase 11, block B).
+ * Sign-in and sign-up against the API's identity store (Phase 12).
  *
- * Holds the human users who sign in to the review UI: email, password hash,
- * the org they belong to, and their role. Backed by SQLite so accounts survive
- * restarts. This is deliberately separate from the API's tenancy model (which
- * owns orgs, plans and quotas): the UI authenticates people, the API authorises
- * machine calls. A production deployment would unify them behind one identity
- * service. Honest edge, stated plainly.
+ * The web used to keep its own SQLite of users and hash passwords itself. The
+ * API owns accounts now, so the org a person belongs to, their role and the
+ * audit trail that names them come from one place. This module holds no
+ * database and no hashing: it forwards credentials to /auth/* under a
+ * service-scoped token that only this server can mint.
  */
-import Database from "better-sqlite3";
-import bcrypt from "bcryptjs";
-import path from "node:path";
+import "server-only";
+import { CredentialsSignin } from "next-auth";
+import { mintServiceToken } from "./api-token";
+import type { Role, User } from "./types";
 
-export type Role = "admin" | "reviewer";
+const API_BASE = process.env.API_BASE ?? "http://localhost:8000";
 
-export interface User {
+interface ApiUser {
   email: string;
-  orgId: string;
+  org_id: string;
   role: Role;
 }
 
-const DB_PATH = process.env.USERS_DB_PATH ?? path.join(process.cwd(), "users.db");
-
-let _db: Database.Database | null = null;
-
-function db(): Database.Database {
-  if (_db) return _db;
-  _db = new Database(DB_PATH);
-  _db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      email TEXT PRIMARY KEY,
-      password_hash TEXT NOT NULL,
-      org_id TEXT NOT NULL,
-      role TEXT NOT NULL
-    )
-  `);
-  return _db;
+function toUser(u: ApiUser): User {
+  return { email: u.email, orgId: u.org_id, role: u.role };
 }
 
-export function getUser(email: string): User | null {
-  const row = db()
-    .prepare("SELECT email, org_id, role FROM users WHERE email = ?")
-    .get(email.toLowerCase()) as { email: string; org_id: string; role: Role } | undefined;
-  if (!row) return null;
-  return { email: row.email, orgId: row.org_id, role: row.role };
+async function servicePost(path: string, body: unknown): Promise<Response> {
+  return fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await mintServiceToken()}`,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
 }
 
-export function createUser(
+/** The user for a correct email and password; null for a wrong one. Throws
+ *  when the API cannot answer, so the page can say so. */
+/** The address has had too many wrong passwords and must wait. */
+export class TooManyAttempts extends CredentialsSignin {
+  code = "locked";
+}
+
+/** The address the proxy saw the visitor come from: the last hop it added to
+ *  X-Forwarded-For. Whatever the visitor put in that header comes before it. */
+export function clientAddress(forwardedFor: string | null): string {
+  return forwardedFor?.split(",").pop()?.trim() ?? "";
+}
+
+export async function verifyUser(
   email: string,
   password: string,
-  orgId: string,
-  role: Role
-): User {
-  const hash = bcrypt.hashSync(password, 10);
-  db()
-    .prepare(
-      `INSERT INTO users (email, password_hash, org_id, role) VALUES (?, ?, ?, ?)
-       ON CONFLICT (email) DO UPDATE SET
-         password_hash = excluded.password_hash,
-         org_id = excluded.org_id,
-         role = excluded.role`
-    )
-    .run(email.toLowerCase(), hash, orgId, role);
-  return { email: email.toLowerCase(), orgId, role };
+  client = ""
+): Promise<User | null> {
+  const res = await servicePost("/auth/login", { email, password, client });
+  if (res.ok) return toUser(await res.json());
+  const detail = await res.json().then((d) => d.detail).catch(() => null);
+  // only the API's own "wrong email or password" is a wrong password; a
+  // rejected service token or an API error is the service being unavailable
+  if (res.status === 401 && detail === "invalid credentials") return null;
+  if (res.status === 429) throw new TooManyAttempts();
+  throw new Error(`sign-in service failed (${res.status})`);
 }
 
-export function verifyUser(email: string, password: string): User | null {
-  const row = db()
-    .prepare("SELECT email, password_hash, org_id, role FROM users WHERE email = ?")
-    .get(email.toLowerCase()) as
-    | { email: string; password_hash: string; org_id: string; role: Role }
-    | undefined;
-  if (!row) return null;
-  if (!bcrypt.compareSync(password, row.password_hash)) return null;
-  return { email: row.email, orgId: row.org_id, role: row.role };
+/** Register an account that founds its own org and is its admin. */
+export async function signupUser(
+  email: string,
+  password: string
+): Promise<{ user: User } | { error: string }> {
+  const res = await servicePost("/auth/signup", { email, password });
+  if (res.ok) return { user: toUser(await res.json()) };
+  const detail = await res.json().then((d) => d.detail).catch(() => null);
+  return { error: typeof detail === "string" ? detail : `sign-up failed (${res.status})` };
 }
 
-/** Delete a user, scoped to an org so a caller can never remove another tenant's. */
-export function removeUser(email: string, orgId: string): boolean {
-  const info = db()
-    .prepare("DELETE FROM users WHERE email = ? AND org_id = ?")
-    .run(email.toLowerCase(), orgId);
-  return info.changes > 0;
+export interface SsoIdentity {
+  issuer: string;
+  subject: string;
+  email: string;
+  emailVerified: boolean;
 }
 
-export function listUsersInOrg(orgId: string): User[] {
-  const rows = db()
-    .prepare("SELECT email, org_id, role FROM users WHERE org_id = ? ORDER BY email")
-    .all(orgId) as { email: string; org_id: string; role: Role }[];
-  return rows.map((r) => ({ email: r.email, orgId: r.org_id, role: r.role }));
-}
-
-/** A newly registered user gets their own org (and is its admin). */
-export function newOrgId(): string {
-  return `org-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-/** The org that owns the pre-tenancy Phase 7 review queue. */
-export const DEMO_ORG_ID = "org-demo";
-
-/** Seed demo accounts so the queue is explorable without registering. */
-export function seedDemoUsers(): void {
-  if (!getUser("demo-admin@order-desk.test")) {
-    createUser("demo-admin@order-desk.test", "demo1234", DEMO_ORG_ID, "admin");
-  }
-  if (!getUser("demo-reviewer@order-desk.test")) {
-    createUser("demo-reviewer@order-desk.test", "demo1234", DEMO_ORG_ID, "reviewer");
-  }
+/** Who a single-sign-on identity is in the API. A first sign-in creates the
+ *  account in the org that claimed the email's domain; a refusal carries the
+ *  API's reason. */
+export async function ssoUser(
+  identity: SsoIdentity
+): Promise<{ user: User } | { error: string }> {
+  const res = await servicePost("/auth/sso", {
+    issuer: identity.issuer,
+    subject: identity.subject,
+    email: identity.email,
+    email_verified: identity.emailVerified,
+  });
+  if (res.ok) return { user: toUser(await res.json()) };
+  const detail = await res.json().then((d) => d.detail).catch(() => null);
+  return { error: typeof detail === "string" ? detail : `sign-in failed (${res.status})` };
 }
