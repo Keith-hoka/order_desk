@@ -583,6 +583,9 @@ def delete_exception(
     if item.inbound_id:
         # the stored message goes with it: the item was its only use
         request.app.state.jobs.delete_email(item.inbound_id)
+    else:
+        # a pasted message was never stored: its text is in the job that read it
+        request.app.state.jobs.forget_pasted(item.org_id, item_id)
     _audit(request, principal, "item.deleted", item_id, {"subject": item.subject}, item.org_id)
     return {"deleted": item_id}
 

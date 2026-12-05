@@ -1,13 +1,30 @@
+{
+	# a request Caddy could not pass on (the API or the web app down) is
+	# written to its log with the URL. The inbound webhook's token is part of
+	# that URL, so it is masked here, as the API masks it in its own log.
+	# `uri` on its own is where a debug line puts the rewritten path
+	log {
+		format filter {
+			request>uri regexp "/inbound/[^/?#]+" "/inbound/[token]"
+			uri regexp "/inbound/[^/?#]+" "/inbound/[token]"
+		}
+	}
+}
+
 # TLS is automatic: Caddy gets and renews a certificate for APP_DOMAIN.
 {$APP_DOMAIN} {
-	# the mail provider posts inbound email here; nothing else of the API is public
-	handle /api/inbound/* {
+	# two things of the API are public and nothing else: the mail provider
+	# posts inbound email to /api/inbound/*, and an outside monitor polls
+	# /api/ready to tell you when the service is down (docs/deploy.md)
+	@public path /api/inbound/* /api/ready
+	handle @public {
 		uri strip_prefix /api
 		reverse_proxy api:8000
 	}
 	handle {
 		reverse_proxy web:3000
 	}
-	# no access log is configured on purpose: the inbound webhook's token is
-	# part of its URL, and the API writes its own request log with it masked
+	# no access log is configured: the API writes its own request log. A bare
+	# `log` added here is masked like the errors (it uses the default log);
+	# one given its own output is a separate log and writes the token
 }

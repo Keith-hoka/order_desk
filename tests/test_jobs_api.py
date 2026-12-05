@@ -78,6 +78,17 @@ def test_the_worker_lands_the_item_in_the_callers_queue() -> None:
     assert _ids(client) == [job["result"]["item_id"]]
 
 
+def test_deleting_a_pasted_item_takes_its_text_out_of_the_job() -> None:
+    client = _app(FakeExtractor())
+    job_id = _extract(client).json()["id"]
+    drain(client)
+    (item_id,) = _ids(client)
+
+    client.delete(f"/exceptions/{item_id}", headers=auth(org_id="org-a"))
+
+    assert client.app.state.jobs.get_job("org-a", job_id).payload == {"actor": "ann@a.test"}
+
+
 def test_extract_is_scoped_to_the_callers_org() -> None:
     client = _app(FakeExtractor())
     _extract(client, org_id="org-a")

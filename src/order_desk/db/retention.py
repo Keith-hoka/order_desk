@@ -3,8 +3,10 @@
 An order email carries names, addresses and phone numbers. Once its order is
 decided the order itself is what the business needs; the message is not.
 `sweep` removes the stored message (attachments included) and the copy of its
-text on the item when the decision is older than the retention period. An
-item still waiting for a person is never touched, however old.
+text on the item when the decision is older than the retention period. A
+message that was pasted in has no stored email: its text goes from the job
+that read it. An item still waiting for a person is never touched, however
+old.
 
 `export_org` and `delete_org` are for the end of an engagement: everything
 held for one org, out as plain data, and then gone.
@@ -18,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
+from order_desk.db.job_queue import forget_pasted
 from order_desk.db.models import Base, InboundEmailRow, ReviewItemRow
 
 REMOVED = "[removed at the end of the retention period]"
@@ -41,6 +44,8 @@ def sweep(engine: Engine, days: int, now: datetime | None = None) -> dict:
         for row in rows:
             if row.inbound_id:
                 session.execute(delete(InboundEmailRow).where(InboundEmailRow.id == row.inbound_id))
+            else:
+                forget_pasted(session, row.org_id, row.id)
             row.body, row.documents, row.inbound_id = REMOVED, [], None
     return {"messages": len(rows)}
 

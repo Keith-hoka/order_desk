@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from order_desk.api.auth import Principal, require_auth
+from order_desk.api.backups import dump_is_recent, offsite_is_recent
 from order_desk.api.models import ExtractMeta, ExtractRequest, ExtractResponse
 from order_desk.api.quota import enforce_quota
 from order_desk.api.rate_limit import enforce_rate_limit
@@ -12,6 +13,7 @@ from order_desk.api.tracing import NoopTracer, Tracer
 from order_desk.baseline import parse_extraction
 from order_desk.confidence import field_confidences, overall_confidence
 from order_desk.extract_client import ExtractClient
+from order_desk.jobs.worker import VISIBILITY_TIMEOUT
 
 router = APIRouter()
 
@@ -42,11 +44,33 @@ def _ping_database(engine) -> None:
         conn.exec_driver_sql("SELECT 1")
 
 
+class QueueStalled(Exception):
+    """Work is waiting and no job was started or finished for as long as a
+    worker is given to finish one: no worker is running."""
+
+
+def _queue_moves(jobs) -> None:
+    if jobs.stalled_since(VISIBILITY_TIMEOUT) is not None:
+        raise QueueStalled
+
+
+def _backups(settings) -> dict[str, str]:
+    """Checked where the dumps are kept; the copy off the machine only when
+    one is set up."""
+    if not settings.backup_dir:
+        return {}
+    checks = {"backup": _check(lambda: dump_is_recent(settings.backup_dir))}
+    if settings.backup_remote:
+        checks["offsite"] = _check(lambda: offsite_is_recent(settings.backup_dir))
+    return checks
+
+
 @router.get("/ready")
 def ready(request: Request) -> dict:
-    """Can this instance do its work: an extraction backend, a database that
-    answers (when one is configured) and a queue that can be read. /health
-    stays the liveness probe and checks nothing."""
+    """Is the service doing its work: an extraction backend, a database that
+    answers (when one is configured), a queue a worker is taking jobs from
+    and, where dumps are kept, a backup from the last day. An outside monitor
+    polls this. /health stays the liveness probe and checks nothing."""
     state = request.app.state
     backends = (getattr(state, name, None) for name in ("extract_client", "live_extractor"))
     if all(backend is None for backend in backends):
@@ -55,7 +79,8 @@ def ready(request: Request) -> dict:
     engine = getattr(state, "db_engine", None)
     if engine is not None:
         checks["database"] = _check(lambda: _ping_database(engine))
-    checks["queue"] = _check(lambda: state.jobs.list_recent("-", 1))
+    checks["queue"] = _check(lambda: _queue_moves(state.jobs))
+    checks.update(_backups(state.settings))
     if any(result != "ok" for result in checks.values()):
         raise HTTPException(status_code=503, detail={"status": "not ready", "checks": checks})
     return {"status": "ready", "checks": checks}

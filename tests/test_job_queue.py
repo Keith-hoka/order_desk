@@ -18,6 +18,7 @@ from order_desk.jobs.queue import (
     SUCCEEDED,
     InMemoryJobQueue,
     backoff,
+    live_item_id,
 )
 
 # not valid UTF-8: a GBK body sent 8-bit, as Chinese mail clients do
@@ -153,6 +154,52 @@ def test_stalled_job_out_of_attempts_fails(queue) -> None:
     assert "worker" in dead.last_error
 
 
+QUARTER = timedelta(minutes=15)
+
+
+def test_an_idle_queue_is_not_stalled(queue) -> None:
+    assert queue.stalled_since(QUARTER) is None
+
+
+def test_work_nobody_takes_stalls_the_queue(queue) -> None:
+    queue.enqueue("org-a", "extract_email", {})
+    queue.clock.advance(minutes=14)
+    assert queue.stalled_since(QUARTER) is None
+    queue.clock.advance(minutes=2)
+
+    assert queue.stalled_since(QUARTER) == T0
+
+
+def test_a_backlog_behind_a_running_job_is_not_stalled(queue) -> None:
+    queue.enqueue("org-a", "extract_email", {"n": 1})
+    queue.enqueue("org-a", "extract_email", {"n": 2})
+    queue.clock.advance(minutes=20)
+
+    queue.claim()
+
+    assert queue.stalled_since(QUARTER) is None
+
+
+def test_a_backlog_behind_a_job_just_finished_is_not_stalled(queue) -> None:
+    queue.enqueue("org-a", "extract_email", {"n": 1})
+    queue.enqueue("org-a", "extract_email", {"n": 2})
+    queue.clock.advance(minutes=20)
+
+    queue.succeed(queue.claim().id, {})
+
+    assert queue.stalled_since(QUARTER) is None
+
+
+def test_work_waiting_behind_a_worker_that_died_stalls_the_queue(queue) -> None:
+    queue.enqueue("org-a", "extract_email", {"n": 1})
+    queue.claim()  # the worker dies holding this one
+    queue.clock.advance(minutes=1)
+    queue.enqueue("org-a", "extract_email", {"n": 2})
+    queue.clock.advance(minutes=16)
+
+    assert queue.stalled_since(QUARTER) == T0 + timedelta(minutes=1)
+
+
 def test_list_recent_is_newest_first_and_org_scoped(queue) -> None:
     old = queue.enqueue("org-a", "extract_email", {})
     queue.clock.advance(seconds=1)
@@ -260,3 +307,37 @@ def test_only_a_failed_job_is_put_back(queue) -> None:
 
     assert queue.requeue("org-a", job.id) is None  # still waiting its turn
     assert queue.requeue("org-a", "no-such-job") is None
+
+
+PASTED = {"subject": "tape", "body": "20 rolls to 19 Example Rd", "actor": "ann@a.test"}
+
+
+def test_a_pasted_messages_text_is_taken_out_of_the_job_that_read_it(queue) -> None:
+    job, other = (queue.enqueue("org-a", "extract_email", dict(PASTED)) for _ in range(2))
+    queue.succeed(job.id, {})
+    queue.succeed(other.id, {})
+
+    queue.forget_pasted("org-b", live_item_id(job.id))  # not this org's item
+    assert queue.get_job("org-a", job.id).payload == PASTED
+
+    queue.forget_pasted("org-a", live_item_id(job.id))
+
+    assert queue.get_job("org-a", job.id).payload == {"actor": "ann@a.test"}
+    assert queue.get_job("org-a", other.id).payload == PASTED
+
+
+def test_a_job_still_to_run_keeps_its_message(queue) -> None:
+    job = queue.enqueue("org-a", "extract_email", dict(PASTED))
+
+    queue.forget_pasted("org-a", live_item_id(job.id))
+
+    assert queue.get_job("org-a", job.id).payload == PASTED
+
+
+def test_a_failed_reads_text_is_given_up_too(queue) -> None:
+    job = queue.enqueue("org-a", "extract_email", dict(PASTED))
+    queue.fail(job.id, "the model's answer was cut off", final=True)
+
+    queue.forget_pasted("org-a", live_item_id(job.id))
+
+    assert queue.get_job("org-a", job.id).payload == {"actor": "ann@a.test"}

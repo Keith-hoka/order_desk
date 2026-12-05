@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Engine, delete, select, update
+from sqlalchemy import Engine, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from order_desk.jobs.queue import (
     put_back,
     settle_failure,
     utcnow,
+    without_message,
 )
 
 FIELDS = (
@@ -67,6 +68,19 @@ def _to_row(job: Job) -> JobRow:
 def _apply(row: JobRow, job: Job) -> None:
     for name in ("status", "attempts", "run_after", "locked_at", "last_error", "finished_at"):
         setattr(row, name, getattr(job, name))
+
+
+def forget_pasted(session: Session, org_id: str, item_id: str) -> None:
+    """Take a pasted message's text out of the finished job that read it.
+    An item is named after its job (`live_item_id`): EXC- and the first
+    twelve characters of the job's id."""
+    stmt = select(JobRow).where(
+        JobRow.org_id == org_id,
+        JobRow.status.in_((SUCCEEDED, FAILED)),
+        func.upper(func.substr(JobRow.id, 1, 12)) == item_id[4:],
+    )
+    for row in session.scalars(stmt):
+        row.payload = without_message(row.payload)
 
 
 class SqlJobQueue:
@@ -119,6 +133,10 @@ class SqlJobQueue:
             row = session.get(InboundEmailRow, inbound_id)
             if row is not None:
                 session.delete(row)
+
+    def forget_pasted(self, org_id: str, item_id: str) -> None:
+        with Session(self._engine) as session, session.begin():
+            forget_pasted(session, org_id, item_id)
 
     def claim(self) -> Job | None:
         now = self.clock()
@@ -194,6 +212,22 @@ class SqlJobQueue:
                     job.run_after = now  # the worker died; the job did not fail
                 _apply(row, job)
             return len(rows)
+
+    def stalled_since(self, patience: timedelta) -> datetime | None:
+        cutoff = self.clock() - patience
+        waiting = select(func.min(JobRow.run_after)).where(
+            JobRow.status == QUEUED, JobRow.run_after <= cutoff
+        )
+        moving = (
+            select(JobRow.id)
+            .where(or_(JobRow.locked_at > cutoff, JobRow.finished_at > cutoff))
+            .limit(1)
+        )
+        with Session(self._engine) as session:
+            since = session.scalar(waiting)
+            if since is None or session.scalar(moving) is not None:
+                return None
+            return _utc(since)
 
     def list_recent(self, org_id: str, limit: int = 20) -> list[Job]:
         stmt = (

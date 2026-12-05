@@ -5,16 +5,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from db_backends import fresh_engine, sql_urls
-from sqlalchemy import text
+from sqlalchemy import update
 
 from order_desk.api.master import MasterProduct
 from order_desk.db.job_queue import SqlJobQueue
 from order_desk.db.master import SqlMasterStore
+from order_desk.db.models import ReviewItemRow
 from order_desk.db.retention import REMOVED, delete_org, export_org, sweep
 from order_desk.db.review_store import SqlReviewStore
+from order_desk.jobs.queue import live_item_id
 from order_desk.review.priority import ReviewItem, ReviewStatus
 
 RAW = b"Subject: tape\r\nFrom: dana@acme.test\r\n\r\n20 rolls to 19 Example Rd, call 0400 000 000"
+PASTED = "20 rolls to 19 Example Rd, call 0400 000 000"
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
@@ -35,12 +38,33 @@ def _item(engine, item_id: str, org_id: str, status: ReviewStatus, days_old: int
                    org_id=org_id, inbound_id=inbound_id,
                    documents=[{"index": 0, "filename": "po.pdf"}])
     )  # fmt: skip
+    _age(engine, item_id, days_old)
+    return inbound_id
+
+
+def _age(engine, item_id: str, days_old: int) -> None:
     with engine.begin() as conn:
         conn.execute(
-            text("UPDATE review_items SET updated_at = :at WHERE id = :id"),
-            {"at": NOW - timedelta(days=days_old), "id": item_id},
+            update(ReviewItemRow)
+            .where(ReviewItemRow.id == item_id)
+            .values(updated_at=NOW - timedelta(days=days_old))
         )
-    return inbound_id
+
+
+def _pasted(engine, org_id: str, status: ReviewStatus, days_old: int) -> str:
+    """A pasted message's job with its review item, last touched `days_old` days ago."""
+    payload = {"subject": "tape", "body": PASTED, "actor": "ann@a.test"}
+    queue = SqlJobQueue(engine)
+    job = queue.enqueue(org_id, "extract_email", payload)
+    item_id = live_item_id(job.id)
+    queue.succeed(job.id, {"item_id": item_id})
+    extraction = {"customer_po_text": "PO-1", "line_items": []}
+    SqlReviewStore(engine).add_item(
+        ReviewItem(item_id, "tape", PASTED, extraction, [], [], [], 1.0, status=status,
+                   org_id=org_id)
+    )  # fmt: skip
+    _age(engine, item_id, days_old)
+    return job.id
 
 
 def test_a_decided_orders_message_is_removed_after_the_retention_period(engine) -> None:
@@ -59,6 +83,34 @@ def test_a_decided_orders_message_is_removed_after_the_retention_period(engine) 
     assert queue.get_email(recent) is not None and queue.get_email(waiting) is not None
     assert "0400 000 000" in store.get_item("EXC-WAIT").body  # undecided: never touched
     assert sweep(engine, days=90, now=NOW) == {"messages": 0}
+
+
+def test_a_pasted_message_is_removed_from_the_job_that_read_it(engine) -> None:
+    old = _pasted(engine, "org-a", ReviewStatus.APPROVED, days_old=100)
+    recent = _pasted(engine, "org-a", ReviewStatus.APPROVED, days_old=10)
+    waiting = _pasted(engine, "org-a", ReviewStatus.PENDING, days_old=100)
+
+    assert sweep(engine, days=90, now=NOW) == {"messages": 1}
+
+    queue = SqlJobQueue(engine)
+    assert queue.get_job("org-a", old).payload == {"actor": "ann@a.test"}
+    assert queue.get_job("org-a", recent).payload["body"] == PASTED
+    assert queue.get_job("org-a", waiting).payload["body"] == PASTED
+
+
+def test_only_the_job_that_read_the_message_gives_up_its_text(engine) -> None:
+    """A seed item's short id is the start of some job's id sooner or later."""
+    job_id = _pasted(engine, "org-a", ReviewStatus.PENDING, days_old=100)
+    short_id = f"EXC-{job_id[:4].upper()}"
+    SqlReviewStore(engine).add_item(
+        ReviewItem(short_id, "seed", "seed", None, [], [], [], 1.0, status=ReviewStatus.REJECTED,
+                   org_id="org-a")
+    )  # fmt: skip
+    _age(engine, short_id, days_old=100)
+
+    assert sweep(engine, days=90, now=NOW) == {"messages": 1}
+
+    assert SqlJobQueue(engine).get_job("org-a", job_id).payload.get("body") == PASTED
 
 
 def test_an_orgs_data_is_exported_whole_and_then_deleted_whole(engine) -> None:

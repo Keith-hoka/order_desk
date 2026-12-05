@@ -60,6 +60,11 @@ class Settings:
     # where the Unleashed connector sends its requests: the real service, or
     # scripts/mock_unleashed.py for a demo without an account
     unleashed_api_url: str = "https://api.unleashedsoftware.com"
+    # the folder the backup service writes its dumps into; set, /ready also
+    # answers for the backups
+    backup_dir: str = ""
+    # where the offsite service copies the dumps to; set, /ready expects the copies
+    backup_remote: str = ""
 
     @property
     def encryption_key(self) -> str:
@@ -107,4 +112,6 @@ class Settings:
             unleashed_api_url=os.environ.get(
                 "UNLEASHED_API_URL", "https://api.unleashedsoftware.com"
             ),
+            backup_dir=os.environ.get("BACKUP_DIR", ""),
+            backup_remote=os.environ.get("BACKUP_REMOTE", ""),
         )

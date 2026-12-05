@@ -25,7 +25,7 @@ from order_desk.fulfillment.notify import Notification, NotifyEvent, SlackWebhoo
 from order_desk.ingest.attachments import attachments_of, documents_of
 from order_desk.ingest.source import ImapSource
 from order_desk.ingest.standardize import message_key, standardize_email
-from order_desk.jobs.queue import Job, PermanentFailure
+from order_desk.jobs.queue import Job, PermanentFailure, live_item_id
 from order_desk.jobs.worker import Handler
 from order_desk.review.checks import (
     ATTACHMENTS_NOT_READ,
@@ -39,12 +39,6 @@ from order_desk.review.resolution import own_domains, resolve_item
 
 # each email costs one OpenAI and one Modal call; cap what one pull takes
 INBOX_PULL_LIMIT = 10
-
-
-def live_item_id(job_id: str) -> str:
-    """The review item a job produces. Twelve hex digits, so it can neither
-    collide in practice nor look like a seed id (EXC- plus four digits)."""
-    return f"EXC-{job_id[:12].upper()}"
 
 
 def stored_mailbox(state, org_id: str, which: str) -> tuple[str, str, str, str]:
