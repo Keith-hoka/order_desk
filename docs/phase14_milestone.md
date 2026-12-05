@@ -165,5 +165,34 @@ The suite passed on SQLite and on Postgres. The Caddyfile was run on Caddy
 2.11.9 with stand-ins for the API and the web app: `/api/ready` and
 `/api/inbound/*` reach the API with `/api` taken off, every other path goes
 to the web app, a 503 from the API comes back as 503, and with the API
-stopped both answer 502. Not run: the real services behind it, or a real
-monitor.
+stopped both answer 502.
+
+The whole stack was then built from the commit and run on a laptop
+(`APP_DOMAIN=localhost`, a placeholder for the model key). Through the
+proxy, `/api/ready` answered 200; 502 with the API stopped; 503 naming the
+database with Postgres stopped; and 503 with `QueueStalled` with the worker
+stopped and a job in the queue dated twenty minutes back, then 200 once the
+worker was started and took it. An inbound POST was refused for its unknown
+token with the API up and answered 502 with it stopped; the token was not
+in the proxy's log either time, nor in the API's. Not run: a server other
+than a laptop, a model call with a real key, a real monitor.
+
+## Knowing when the backups stop (2026-12-05)
+
+A backup that had stopped showed only to someone who looked: `docker compose
+ps` marked `backup` or `offsite` unhealthy and nobody was told. `/ready` now
+reads the folder those two services write to and answers 503 with
+`"backup": "BackupStale"` when the newest dump is more than 26 hours old,
+and with `"offsite": "OffsiteStale"` when `BACKUP_REMOTE` is set and no copy
+off the machine has worked for three hours (the limits their own health
+checks use). The outside monitor already polls that address, so there is
+nothing more to set up. A late backup therefore reads as "not ready" while
+orders are still being taken; the answer names the check. The API is given
+the folder read-only: it sees how old a dump is and cannot open one.
+
+The suite passed on SQLite and on Postgres. The stack was run on a laptop
+again: 200 with a fresh dump; 503 with the dump's date set back 27 hours and
+200 once the backup service had written a new one; 503 with `BACKUP_REMOTE`
+set and the offsite service not started, 200 once it had copied (to a folder
+standing in for a bucket), and 503 with its last success dated four hours
+back. Not run: a day without a backup in real time, a cloud bucket.

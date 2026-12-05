@@ -2,6 +2,8 @@
 
 import io
 import json
+import os
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -222,3 +224,87 @@ def test_ready_is_503_when_work_waits_and_no_worker_takes_it() -> None:
 
     assert resp.status_code == 503
     assert resp.json()["detail"]["checks"]["queue"] == "QueueStalled"
+
+
+def _aged(path, age: timedelta) -> None:
+    """An empty file last written `age` ago."""
+    path.touch()
+    then = time.time() - age.total_seconds()
+    os.utime(path, (then, then))
+
+
+def _ready(**settings):
+    client, _ = _client(**settings)
+    client.app.state.extract_client = object()
+    return client.get("/ready")
+
+
+def test_ready_reports_the_backups_where_dumps_are_kept(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261203T020000Z.dump", timedelta(hours=49))
+    _aged(tmp_path / "order_desk-20261204T020000Z.dump", timedelta(hours=25))
+
+    resp = _ready(backup_dir=str(tmp_path))
+
+    assert resp.status_code == 200
+    assert resp.json()["checks"] == {"queue": "ok", "backup": "ok"}
+
+
+def test_ready_is_503_when_the_newest_dump_is_over_26_hours_old(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261204T020000Z.dump", timedelta(hours=27))
+
+    resp = _ready(backup_dir=str(tmp_path))
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["checks"] == {"queue": "ok", "backup": "BackupStale"}
+
+
+def test_a_dump_still_being_written_is_not_a_backup_yet(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261205T020000Z.dump.part", timedelta(0))
+
+    resp = _ready(backup_dir=str(tmp_path))
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["checks"]["backup"] == "BackupStale"
+
+
+REMOTE = "offsite:a-bucket/order-desk"
+
+
+def test_ready_reports_the_copy_off_the_machine_when_one_is_set_up(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261205T020000Z.dump", timedelta(hours=1))
+    _aged(tmp_path / ".offsite-ok", timedelta(hours=2))
+
+    resp = _ready(backup_dir=str(tmp_path), backup_remote=REMOTE)
+
+    assert resp.status_code == 200
+    assert resp.json()["checks"] == {"queue": "ok", "backup": "ok", "offsite": "ok"}
+
+
+def test_ready_is_503_when_no_copy_has_worked_for_three_hours(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261205T020000Z.dump", timedelta(hours=1))
+    _aged(tmp_path / ".offsite-ok", timedelta(hours=4))
+
+    resp = _ready(backup_dir=str(tmp_path), backup_remote=REMOTE)
+
+    assert resp.status_code == 503
+    checks = resp.json()["detail"]["checks"]
+    assert checks == {"queue": "ok", "backup": "ok", "offsite": "OffsiteStale"}
+
+
+def test_ready_is_503_when_a_copy_is_set_up_and_none_was_ever_made(tmp_path) -> None:
+    _aged(tmp_path / "order_desk-20261205T020000Z.dump", timedelta(hours=1))
+
+    resp = _ready(backup_dir=str(tmp_path), backup_remote=REMOTE)
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["checks"]["offsite"] == "OffsiteStale"
+
+
+def test_the_backup_folder_and_the_remote_come_from_the_environment(monkeypatch) -> None:
+    # compose.prod.yml sets the first for the API; the second is the env file's own
+    monkeypatch.setenv("BACKUP_DIR", "/backups")
+    monkeypatch.setenv("BACKUP_REMOTE", REMOTE)
+
+    settings = Settings.from_env()
+
+    assert (settings.backup_dir, settings.backup_remote) == ("/backups", REMOTE)

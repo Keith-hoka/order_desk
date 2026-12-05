@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from order_desk.api.auth import Principal, require_auth
+from order_desk.api.backups import dump_is_recent, offsite_is_recent
 from order_desk.api.models import ExtractMeta, ExtractRequest, ExtractResponse
 from order_desk.api.quota import enforce_quota
 from order_desk.api.rate_limit import enforce_rate_limit
@@ -53,12 +54,23 @@ def _queue_moves(jobs) -> None:
         raise QueueStalled
 
 
+def _backups(settings) -> dict[str, str]:
+    """Checked where the dumps are kept; the copy off the machine only when
+    one is set up."""
+    if not settings.backup_dir:
+        return {}
+    checks = {"backup": _check(lambda: dump_is_recent(settings.backup_dir))}
+    if settings.backup_remote:
+        checks["offsite"] = _check(lambda: offsite_is_recent(settings.backup_dir))
+    return checks
+
+
 @router.get("/ready")
 def ready(request: Request) -> dict:
     """Is the service doing its work: an extraction backend, a database that
-    answers (when one is configured) and a queue a worker is taking jobs
-    from. An outside monitor polls this. /health stays the liveness probe and
-    checks nothing."""
+    answers (when one is configured), a queue a worker is taking jobs from
+    and, where dumps are kept, a backup from the last day. An outside monitor
+    polls this. /health stays the liveness probe and checks nothing."""
     state = request.app.state
     backends = (getattr(state, name, None) for name in ("extract_client", "live_extractor"))
     if all(backend is None for backend in backends):
@@ -68,6 +80,7 @@ def ready(request: Request) -> dict:
     if engine is not None:
         checks["database"] = _check(lambda: _ping_database(engine))
     checks["queue"] = _check(lambda: _queue_moves(state.jobs))
+    checks.update(_backups(state.settings))
     if any(result != "ok" for result in checks.values()):
         raise HTTPException(status_code=503, detail={"status": "not ready", "checks": checks})
     return {"status": "ready", "checks": checks}

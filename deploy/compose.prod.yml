@@ -28,6 +28,10 @@ services:
       # the worker service runs the jobs; the API only queues them
       WORKER_EMBEDDED: "0"
       PUBLIC_API_URL: https://${APP_DOMAIN}/api
+      # /ready answers for the backups too: it reads how old the newest dump is
+      BACKUP_DIR: /backups
+    volumes:
+      - ./backups:/backups:ro
     depends_on:
       postgres:
         condition: service_healthy

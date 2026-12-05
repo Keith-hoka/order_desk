@@ -160,7 +160,8 @@ a one-page report under the git-ignored `results/`. One VM for a customer:
 Also on `/settings`: the company email domain for single sign-on (one OIDC
 provider per deployment; `web/.env.local.example`). Admins see who did what on
 `/audit`. Logs are JSON with a request id; `SENTRY_DSN` turns on error
-tracking; `/ready` checks the database and the queue.
+tracking; `/ready` checks the database, the queue and, on a deployment, that
+the backups keep coming.
 
 ## What is honest about this
 

@@ -74,21 +74,22 @@ Nothing else is sent anywhere.
 Everything is in Postgres (orders, emails with their attachments, settings,
 the audit trail). The `backup` service dumps it into `deploy/backups/` when
 the stack starts and every 24 hours after, and deletes dumps older than 14
-days (`BACKUP_KEEP_DAYS` in `deploy/.env`). `docker compose ps` shows `backup`
-as unhealthy when the newest dump is more than 26 hours old.
+days (`BACKUP_KEEP_DAYS` in `deploy/.env`). When the newest dump is more than
+26 hours old, `docker compose ps` shows `backup` as unhealthy and `/api/ready`
+answers 503, so the outside monitor tells you (below).
 
 **Turn on the off-site copy**: a dump on the VM's own disk is lost with the
 VM. Fill in the `BACKUP_REMOTE` and `RCLONE_CONFIG_OFFSITE_*` lines of
 `deploy/.env` for any S3-compatible bucket (private, encrypted at rest) and
 start the stack with `--profile offsite`; the `offsite` service then copies
-every dump there hourly and shows unhealthy after three hours without a
-successful copy. It never deletes at the far end: set how long dumps are kept
-with a lifecycle rule on the bucket. A dump holds the customer's whole data;
-treat it like the database. (Run on 2026-12-02 against a local S3-compatible
-server; not yet against a cloud bucket.) Keep
-`deploy/.env` somewhere safe too: without `SETTINGS_ENCRYPTION_KEY` the stored
-mailbox password and Slack webhook cannot be read (they would have to be
-entered again).
+every dump there hourly; after three hours without a successful copy it
+shows unhealthy and `/api/ready` answers 503. It never deletes at the far
+end: set how long dumps are kept with a lifecycle rule on the bucket. A dump
+holds the customer's whole data; treat it like the database. (Run on
+2026-12-02 against a local S3-compatible server; not yet against a cloud
+bucket.) Keep `deploy/.env` somewhere safe too: without
+`SETTINGS_ENCRYPTION_KEY` the stored mailbox password and Slack webhook
+cannot be read (they would have to be entered again).
 
 To put the database back from a dump (everything entered after it is lost):
 
@@ -107,7 +108,7 @@ docker compose -f compose.prod.yml up -d --build
 
 The API migrates the database schema when it starts. Take a backup first.
 If the off-site copy is on, keep `--profile offsite` on every `up`: without it
-that service is not started again.
+that service is not started again (three hours later `/api/ready` says so).
 
 ## Checks
 
@@ -128,21 +129,26 @@ email, an SMS or a phone notification). Point it at two addresses, as often
 as its plan allows:
 
 - `https://<APP_DOMAIN>/api/ready` answers 200 with `"status": "ready"` while
-  the proxy, the certificate, the API, the database and the queue all work.
-  Otherwise it answers 503 and names the check that failed:
+  the proxy, the certificate, the API, the database and the queue all work
+  and the backups keep coming. Otherwise it answers 503 and names the check
+  that failed:
   - `"database"`: Postgres does not answer.
   - `"queue": "QueueStalled"`: an order has waited a quarter of an hour and
     no worker has started or finished a job in that time. The worker is down
     or stuck: `docker compose -f compose.prod.yml logs worker`.
+  - `"backup": "BackupStale"`: no dump was finished in the last 26 hours.
+    Orders are still being taken; the daily backup is not:
+    `docker compose -f compose.prod.yml logs backup`.
+  - `"offsite": "OffsiteStale"` (looked at only when `BACKUP_REMOTE` is set):
+    no copy off the machine has worked for three hours. `logs offsite` says
+    why, or the stack was started without `--profile offsite`.
   - 502 with nothing in it: the proxy answers and the API does not
     (`docker compose -f compose.prod.yml logs proxy` names the request).
   - No answer at all: the VM, Docker, the proxy or DNS.
 - `https://<APP_DOMAIN>/login` is the review UI (the `web` service).
 
 Have it alert after two failed checks in a row, since an upgrade restarts
-the API, and have it warn before the certificate expires if it can. It does
-not watch the backups: `docker compose ps` shows `backup` or `offsite` as
-unhealthy when they fall behind.
+the API, and have it warn before the certificate expires if it can.
 
 UptimeRobot is one such service: read on 2026-12-04, its free plan checks
 every five minutes, alerts by email or its phone app, and its terms allow
