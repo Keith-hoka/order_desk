@@ -174,6 +174,13 @@ def test_no_sampling_parameters_are_sent() -> None:
     assert "seed" not in responses.requests[0]
 
 
+def test_the_provider_is_told_not_to_keep_the_response() -> None:
+    client, responses = _client()
+    client.extract("s", "b", [], [])
+
+    assert responses.requests[0].get("store") is False
+
+
 @pytest.mark.parametrize(
     "kw",
     [

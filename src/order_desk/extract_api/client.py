@@ -133,6 +133,7 @@ class ApiExtractClient:
         response = self._client.responses.create(
             model=self.model,
             input=messages,
+            store=False,
             max_output_tokens=MAX_OUTPUT_TOKENS,
             text={
                 "format": {
