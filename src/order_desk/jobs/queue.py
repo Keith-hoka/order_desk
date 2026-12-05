@@ -55,6 +55,17 @@ class Job:
     finished_at: datetime | None
 
 
+def live_item_id(job_id: str) -> str:
+    """The review item a job produces. Twelve hex digits, so it can neither
+    collide in practice nor look like a seed id (EXC- plus four digits)."""
+    return f"EXC-{job_id[:12].upper()}"
+
+
+def without_message(payload: dict) -> dict:
+    """What the job of a pasted message still carries once its text is given up."""
+    return {key: value for key, value in payload.items() if key not in ("subject", "body")}
+
+
 @dataclass(frozen=True)
 class InboundEmail:
     id: str
@@ -77,6 +88,11 @@ class JobQueue(Protocol):
 
     def get_email(self, inbound_id: str) -> InboundEmail | None: ...
     def delete_email(self, inbound_id: str) -> None: ...
+    def forget_pasted(self, org_id: str, item_id: str) -> None:
+        """Take a pasted message's text out of the job that read it: there
+        is no stored email to delete. A job still to run keeps its message."""
+        ...
+
     def claim(self) -> Job | None: ...
     def succeed(self, job_id: str, result: dict) -> None: ...
     def fail(self, job_id: str, error: str, final: bool = False) -> None:
@@ -97,6 +113,11 @@ class JobQueue(Protocol):
         ...
 
     def reclaim_stalled(self, timeout: timedelta) -> int: ...
+    def stalled_since(self, patience: timedelta) -> datetime | None:
+        """Since when work has waited while no job was started or finished
+        for `patience`: nobody is working the queue. None while it moves."""
+        ...
+
     def list_recent(self, org_id: str, limit: int = 20) -> list[Job]: ...
     def purge(self, org_id: str) -> None:
         """Remove the org's jobs and stored messages."""
@@ -178,6 +199,13 @@ class InMemoryJobQueue:
             if email is not None:
                 self._seen.discard((email.org_id, email.message_id))
 
+    def forget_pasted(self, org_id: str, item_id: str) -> None:
+        with self._lock:
+            for job in self._jobs.values():
+                mine = job.org_id == org_id and live_item_id(job.id) == item_id
+                if mine and job.status in (SUCCEEDED, FAILED):
+                    job.payload = without_message(job.payload)
+
     def claim(self) -> Job | None:
         with self._lock:
             now = self.clock()
@@ -231,6 +259,18 @@ class InMemoryJobQueue:
                 if job.status == QUEUED:
                     job.run_after = now  # the worker died; the job did not fail
             return len(stalled)
+
+    def stalled_since(self, patience: timedelta) -> datetime | None:
+        with self._lock:
+            cutoff = self.clock() - patience
+            jobs = self._jobs.values()
+            waiting = [j.run_after for j in jobs if j.status == QUEUED and j.run_after <= cutoff]
+            moving = any(
+                moment is not None and moment > cutoff
+                for j in jobs
+                for moment in (j.locked_at, j.finished_at)
+            )
+            return min(waiting) if waiting and not moving else None
 
     def list_recent(self, org_id: str, limit: int = 20) -> list[Job]:
         with self._lock:

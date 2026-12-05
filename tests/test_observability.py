@@ -2,6 +2,7 @@
 
 import io
 import json
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import sentry_sdk
@@ -196,7 +197,7 @@ def test_ready_is_503_when_the_queue_cannot_be_reached() -> None:
     client.app.state.extract_client = object()
 
     class Down:
-        def list_recent(self, org_id, limit=20):
+        def stalled_since(self, patience):
             raise ConnectionError("database went away")
 
     client.app.state.jobs = Down()
@@ -205,3 +206,19 @@ def test_ready_is_503_when_the_queue_cannot_be_reached() -> None:
 
     assert resp.status_code == 503
     assert resp.json()["detail"]["checks"]["queue"] == "ConnectionError"
+
+
+def test_ready_is_503_when_work_waits_and_no_worker_takes_it() -> None:
+    client, _ = _client()
+    client.app.state.extract_client = object()
+    now = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
+    queue = InMemoryJobQueue(lambda: now)
+    queue.enqueue("org-a", "extract_email", {})
+    client.app.state.jobs = queue
+    assert client.get("/ready").status_code == 200
+
+    now += timedelta(minutes=16)
+    resp = client.get("/ready")
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["checks"]["queue"] == "QueueStalled"
