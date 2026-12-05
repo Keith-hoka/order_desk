@@ -190,8 +190,8 @@ Every one of these is stated in the milestone docs too, not just here.
   read fails six times over a quarter of an hour is put in the queue unread,
   to be keyed by hand or read again.
 - **Not run:** a cloud deployment (the production stack has run on a laptop
-  only), the CI workflow, a real identity provider, a real Postmark delivery,
-  a real Sentry project, a live Unleashed account. → [Phase 12](docs/phase12_milestone.md)
+  only), a real identity provider, a real Postmark delivery, a real Sentry
+  project, a live Unleashed account. → [Phase 12](docs/phase12_milestone.md)
 - **The attachment path is measured on invented data only:** 89% of order
   lines right before review (95% interval 80-100%) on 11 scored demo orders;
   every product the system filled in was right, the rest it left for a person.
